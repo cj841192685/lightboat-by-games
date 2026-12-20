@@ -28,3 +28,16 @@ print("Zero external CDN check PASSED!")
 for hook in ["QINGZHOU_SUBMIT_SCORE", "QINGZHOU_SAVE_PROGRESS", "QINGZHOU_LOAD_PROGRESS", "QINGZHOU_UNLOCK_ACHIEVEMENT"]:
     assert hook in html, f"Missing Qingzhou hook: {hook}"
 print("Qingzhou SDK hooks check PASSED!")
+
+# 5. Verify balance_config.json schema & designer values
+bal = json.load(open(f"{ROOT}/config/balance_config.json", encoding="utf-8"))
+for sec in ["economy", "rankScaling", "planes", "levels", "units", "synergies", "baseItems", "advItems", "encounterTiers", "stages"]:
+    assert sec in bal, f"Missing section in balance_config.json: {sec}"
+assert len(bal["units"]) == 18, f"Expected 18 units, got {len(bal['units'])}"
+assert len(bal["stages"]) == 30, f"Expected 30 stages, got {len(bal['stages'])}"
+for lv in range(1, 11):
+    lv_cfg = bal["levels"][str(lv)]
+    assert len(lv_cfg["shopOdds"]) == 5 and sum(lv_cfg["shopOdds"]) > 0, f"Invalid shopOdds for Lv.{lv}"
+for u in bal["units"]:
+    assert u["atk"] > 0 and u["hp"] > 0 and u["rate"] > 0, f"Invalid unit stats: {u['id']}"
+print(f"Balance config check PASSED ({len(bal['units'])} units, {len(bal['stages'])} stages, 10 levels validated!)")

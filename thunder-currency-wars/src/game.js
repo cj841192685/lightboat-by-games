@@ -52,11 +52,11 @@ class ThunderCurrencyWars {
     this.runRank = getRankByIdx(Platform.profile.maxRankIdx);
     this.env = ENVIRONMENTS[Math.floor(Math.random() * ENVIRONMENTS.length)];
 
-    this.stageIdx = 0; // 0..8
-    this.maxCmdHp = 100 + (this.env.effect.startHp || 0);
+    this.stageIdx = 0; // 0..29
+    this.maxCmdHp = ECON.startCommanderHp + (this.env.effect.startHp || 0);
     this.cmdHp = this.maxCmdHp;
-    this.gold = 10 + (this.env.effect.startGold || 0);
-    this.maxInterest = this.env.effect.maxInterest || 5;
+    this.gold = ECON.startGold + (this.env.effect.startGold || 0);
+    this.maxInterest = this.env.effect.maxInterest || ECON.baseMaxInterest;
     this.freeRerollsPerRound = this.env.effect.freeRerollsPerRound || 0;
     this.freeRerolls = this.freeRerollsPerRound;
 
@@ -218,12 +218,13 @@ class ThunderCurrencyWars {
 
   rollShop(free = false) {
     if (!free) {
+      const rCost = ECON.rerollCost;
       if (this.freeRerolls > 0) {
         this.freeRerolls--;
-      } else if (this.gold >= 2) {
-        this.gold -= 2;
+      } else if (this.gold >= rCost) {
+        this.gold -= rCost;
       } else {
-        this.toast('星币不足', '刷新商店需要 2 星币');
+        this.toast('星币不足', `刷新商店需要 ${rCost} 星币`);
         return;
       }
       SFX.reroll();
@@ -461,14 +462,14 @@ class ThunderCurrencyWars {
       this.toast('已达满级', '编队等级已达最高 Lv.10（满编 10 人口：4前台+6后台）');
       return;
     }
-    const cost = Math.max(1, 4 - (this.globalBuffs.xpRebate || 0));
+    const cost = Math.max(1, ECON.buyXpCost - (this.globalBuffs.xpRebate || 0));
     if (this.gold < cost) {
       this.toast('星币不足', `购买经验需要 ${cost} 星币`);
       return;
     }
     this.gold -= cost;
     SFX.buy();
-    this.gainXp(4, false);
+    this.gainXp(ECON.buyXpAmount, false);
     this.renderAll();
   }
 
@@ -884,7 +885,7 @@ class ThunderCurrencyWars {
       Platform.unlockAchievements('supply_collector');
     }
     this.stageIdx = Math.min(STAGES.length - 1, this.stageIdx + 1);
-    this.gainXp(2, false);
+    this.gainXp(ECON.passiveXpPerRound, false);
     if (!this.shopLocked) {
       this.rollShop(true);
     }
@@ -1039,7 +1040,7 @@ class ThunderCurrencyWars {
           Platform.unlockAchievements('win_streak_5');
         }
       }
-      streakBonus = Math.min(4, Math.max(0, this.streak - 1)) + (this.streak >= 2 ? (this.env.effect.winStreakGold || 0) : 0);
+      streakBonus = Math.min(ECON.maxStreakBonusGold, Math.max(0, this.streak - 1)) + (this.streak >= 2 ? (this.env.effect.winStreakGold || 0) : 0);
 
       // Grant Encounter tier bounty!
       if (stage.type === 'encounter' && encTier) {
@@ -1065,15 +1066,17 @@ class ThunderCurrencyWars {
       SFX.victory();
     } else {
       this.streak = this.streak <= 0 ? this.streak - 1 : -1;
-      streakBonus = Math.min(4, Math.max(0, Math.abs(this.streak) - 1));
-      const baseLoss = stage.type === 'boss' ? 28 : (stage.type === 'encounter' ? 20 : 12);
+      streakBonus = Math.min(ECON.maxStreakBonusGold, Math.max(0, Math.abs(this.streak) - 1));
+      const baseLoss = stage.type === 'boss'
+        ? ECON.defeatCmdLossBase.boss
+        : (stage.type === 'encounter' ? ECON.defeatCmdLossBase.encounter : ECON.defeatCmdLossBase.normal);
       const mult = encTier ? encTier.cmdLossMult : 1.0;
       cmdLoss = Math.max(8, Math.round(baseLoss * mult * (0.45 + res.remRatio * 0.55)));
       this.cmdHp = Math.max(0, this.cmdHp - cmdLoss);
       SFX.damage();
     }
 
-    const winGold = effectiveWin ? (1 + (this.globalBuffs.winGold || 0)) : 0;
+    const winGold = effectiveWin ? (ECON.winBaseBonusGold + (this.globalBuffs.winGold || 0)) : 0;
     const roundTotalGold = stage.baseGold + interest + streakBonus + res.goldEarned + mintGold + winGold + encExtraGold;
     this.gold += roundTotalGold;
     this.totalGoldEarned += roundTotalGold;
@@ -1109,8 +1112,8 @@ class ThunderCurrencyWars {
     }
     const nextPlane = STAGES[this.stageIdx].plane;
 
-    // Passive +2 XP per round & refresh free rerolls
-    this.gainXp(2, false);
+    // Passive XP per round & refresh free rerolls
+    this.gainXp(ECON.passiveXpPerRound, false);
     this.freeRerolls += this.freeRerollsPerRound;
     if (!this.shopLocked) {
       this.rollShop(true);
@@ -1187,8 +1190,8 @@ class ThunderCurrencyWars {
         Platform.unlockAchievements('perfect_victory');
       }
 
-      // Rank promotion! S-rank (>=90 HP) jumps +2 tiers below A7, else +1 tier!
-      const step = (this.cmdHp >= 90 && oldRankIdx <= 18) ? 2 : 1;
+      // Rank promotion! S-rank jumps +2 tiers below threshold, else +1 tier!
+      const step = (this.cmdHp >= ECON.rankJumpHpThreshold && oldRankIdx <= ECON.rankJumpMaxRankIdx) ? 2 : 1;
       newRankIdx = Math.min(RANKS.length, oldRankIdx + step);
       if (newRankIdx > oldRankIdx) {
         prof.maxRankIdx = newRankIdx;
@@ -1684,13 +1687,13 @@ class ThunderCurrencyWars {
     const colors = ['var(--cost-1)', 'var(--cost-2)', 'var(--cost-3)', 'var(--cost-4)', 'var(--cost-5)'];
     document.getElementById('shopOdds').innerHTML = odds.map((p, i) => `<span style="color:${colors[i]}">${i + 1}费${p}%</span>`).join('');
 
-    const xpCost = Math.max(1, 4 - (this.globalBuffs.xpRebate || 0));
+    const xpCost = Math.max(1, ECON.buyXpCost - (this.globalBuffs.xpRebate || 0));
     const btnXp = document.getElementById('btnBuyXp');
     btnXp.textContent = this.level >= 10 ? '✨ 满编Lv.10' : `⬆️ 升级经验 (${xpCost}币) [F]`;
     btnXp.disabled = this.level >= 10 || this.gold < xpCost;
 
-    document.getElementById('rerollCostTxt').textContent = this.freeRerolls > 0 ? `免费刷新 ×${this.freeRerolls}` : '消耗 2 星币';
-    document.getElementById('btnReroll').disabled = this.freeRerolls <= 0 && this.gold < 2;
+    document.getElementById('rerollCostTxt').textContent = this.freeRerolls > 0 ? `免费刷新 ×${this.freeRerolls}` : `消耗 ${ECON.rerollCost} 星币`;
+    document.getElementById('btnReroll').disabled = this.freeRerolls <= 0 && this.gold < ECON.rerollCost;
 
     const lockBtn = document.getElementById('btnLockShop');
     lockBtn.className = `mini-ctrl-btn ${this.shopLocked ? 'locked' : ''}`;

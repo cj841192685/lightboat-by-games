@@ -1068,3 +1068,152 @@ const ACHIEVEMENTS_DEF = [
   { key: 'rank_emperor', title: '资本帝王', description: '职级晋升至 A7 资本帝王及以上', tier: 'platinum', icon: 'crown' },
   { key: 'rank_creator', title: '财富造物主', description: '登顶最高职级 A8 财富造物主！', tier: 'platinum', icon: 'trophy' },
 ];
+
+// ==================== LIVE BALANCE CONFIG LOADER (config/balance_config.json) ====================
+const ECON = {
+  startGold: 10,
+  baseMaxInterest: 5,
+  rerollCost: 2,
+  buyXpCost: 4,
+  buyXpAmount: 4,
+  passiveXpPerRound: 2,
+  startCommanderHp: 100,
+  maxStreakBonusGold: 4,
+  winBaseBonusGold: 1,
+  starMultipliers: { '1': 1.0, '2': 1.78, '3': 3.1 },
+  empowerAtkBonus: 0.25,
+  empowerFrontRateBonus: 0.15,
+  overdriveDurationSec: 6.0,
+  overdriveRateMult: 1.72,
+  overdriveDmgMult: 1.45,
+  bombBaseDmgMult: 2.6,
+  baseSquadShield: 220,
+  defeatCmdLossBase: { normal: 12, encounter: 20, boss: 28 },
+  rankJumpHpThreshold: 90,
+  rankJumpMaxRankIdx: 18,
+};
+
+(function applyBalanceConfig() {
+  const cfg = typeof BALANCE_CONFIG === 'object' && BALANCE_CONFIG ? BALANCE_CONFIG : null;
+  if (!cfg) {
+    return;
+  }
+  if (cfg.economy) {
+    Object.assign(ECON, cfg.economy);
+    if (cfg.economy.starMultipliers) {
+      ECON.starMultipliers = { ...ECON.starMultipliers, ...cfg.economy.starMultipliers };
+    }
+    if (cfg.economy.defeatCmdLossBase) {
+      ECON.defeatCmdLossBase = { ...ECON.defeatCmdLossBase, ...cfg.economy.defeatCmdLossBase };
+    }
+  }
+  if (cfg.rankScaling) {
+    const a17 = cfg.rankScaling.a1ToA7 || {};
+    const a8 = cfg.rankScaling.a8Creator || {};
+    for (const r of RANKS) {
+      if (r.idx <= 21) {
+        const k = r.idx - 1;
+        r.hpMult = Number((1 + k * (a17.hpStepPerSubRank ?? 0.14)).toFixed(2));
+        r.dmgMult = Number((1 + k * (a17.dmgStepPerSubRank ?? 0.085)).toFixed(2));
+        r.rateMult = Number((1 + k * (a17.rateStepPerSubRank ?? 0.014)).toFixed(2));
+      } else {
+        const sub = r.idx - 22;
+        r.hpMult = Number(((a8.baseHpMult ?? 4.0) + sub * (a8.hpStepPerTier ?? 0.30)).toFixed(2));
+        r.dmgMult = Number(((a8.baseDmgMult ?? 2.85) + sub * (a8.dmgStepPerTier ?? 0.14)).toFixed(2));
+        r.rateMult = Number(((a8.baseRateMult ?? 1.30) + sub * (a8.rateStepPerTier ?? 0.015)).toFixed(2));
+      }
+    }
+  }
+  if (cfg.planes) {
+    for (const pKey of ['1', '2', '3']) {
+      const pCfg = cfg.planes[pKey];
+      if (pCfg && PLANE_DIFF[Number(pKey)]) {
+        Object.assign(PLANE_DIFF[Number(pKey)], pCfg);
+      }
+    }
+  }
+  if (cfg.levels) {
+    for (let lv = 1; lv <= 10; lv++) {
+      const lvCfg = cfg.levels[String(lv)];
+      if (lvCfg) {
+        if (typeof lvCfg.maxDeploy === 'number') { LEVEL_CAP[lv] = lvCfg.maxDeploy; }
+        if (typeof lvCfg.xpToNext === 'number') { LEVEL_XP[lv] = lvCfg.xpToNext; }
+        if (Array.isArray(lvCfg.shopOdds) && lvCfg.shopOdds.length === 5) {
+          SHOP_ODDS[lv] = [...lvCfg.shopOdds];
+        }
+      }
+    }
+  }
+  if (Array.isArray(cfg.units)) {
+    for (const uCfg of cfg.units) {
+      const target = UNIT_MAP[uCfg.id];
+      if (target) {
+        for (const f of ['name', 'cost', 'prefRow', 'atk', 'hp', 'rate', 'synergies', 'recGear', 'altGear']) {
+          if (uCfg[f] !== undefined) {
+            target[f] = uCfg[f];
+          }
+        }
+      }
+    }
+  }
+  if (cfg.synergies) {
+    for (const [sId, sCfg] of Object.entries(cfg.synergies)) {
+      if (SYNERGIES[sId]) {
+        if (sCfg.name) { SYNERGIES[sId].name = sCfg.name; }
+        if (Array.isArray(sCfg.levels)) { SYNERGIES[sId].levels = sCfg.levels; }
+        if (Array.isArray(sCfg.bonuses)) { SYNERGIES[sId].bonuses = sCfg.bonuses; }
+      }
+    }
+  }
+  if (cfg.baseItems) {
+    for (const [id, bCfg] of Object.entries(cfg.baseItems)) {
+      if (BASE_ITEMS[id]) {
+        if (bCfg.name) { BASE_ITEMS[id].name = bCfg.name; }
+        if (bCfg.stats) { BASE_ITEMS[id].stats = bCfg.stats; }
+        if (bCfg.desc) { BASE_ITEMS[id].desc = bCfg.desc; }
+      }
+    }
+  }
+  if (cfg.advItems) {
+    for (const [id, aCfg] of Object.entries(cfg.advItems)) {
+      if (ADV_ITEMS[id]) {
+        if (aCfg.name) { ADV_ITEMS[id].name = aCfg.name; }
+        if (aCfg.recipe) { ADV_ITEMS[id].recipe = aCfg.recipe; }
+        if (aCfg.stats) { ADV_ITEMS[id].stats = aCfg.stats; }
+        if (aCfg.desc) { ADV_ITEMS[id].desc = aCfg.desc; }
+      }
+    }
+  }
+  if (Array.isArray(cfg.encounterTiers)) {
+    for (const tCfg of cfg.encounterTiers) {
+      const target = ENCOUNTER_TIERS.find((x) => x.id === tCfg.id);
+      if (target) {
+        Object.assign(target, tCfg);
+      }
+    }
+  }
+  if (Array.isArray(cfg.stages)) {
+    const stMap = Object.fromEntries(STAGES.map((s) => [s.id, s]));
+    for (const sCfg of cfg.stages) {
+      const target = stMap[sCfg.id];
+      if (!target) {
+        continue;
+      }
+      for (const f of ['name', 'duration', 'baseGold', 'rewardItem', 'triggerStrategy']) {
+        if (sCfg[f] !== undefined) {
+          target[f] = sCfg[f];
+        }
+      }
+      if (sCfg.boss && target.boss) {
+        Object.assign(target.boss, sCfg.boss);
+      }
+      if (Array.isArray(sCfg.enemies) && target.enemies) {
+        sCfg.enemies.forEach((eCfg, i) => {
+          if (target.enemies[i]) {
+            Object.assign(target.enemies[i], eCfg);
+          }
+        });
+      }
+    }
+  }
+})();

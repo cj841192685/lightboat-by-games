@@ -130,7 +130,7 @@ class CombatEngine {
 
     // If player deployed only backline units, promote first backline visually as command drone
     const allUnits = [...this.frontUnits, ...this.backUnits];
-    let totalShield = 220;
+    let totalShield = ECON.baseSquadShield;
     for (const u of allUnits) {
       totalShield += u.hp;
     }
@@ -216,12 +216,12 @@ class CombatEngine {
 
   buildUnitRuntime(inst, row, slotIdx) {
     const def = UNIT_MAP[inst.defId];
-    const starMult = inst.stars === 3 ? 3.1 : (inst.stars === 2 ? 1.78 : 1.0);
+    const starMult = Number(ECON.starMultipliers[String(inst.stars)] || 1.0);
     const empowered = def.prefRow === row;
-    const empBonus = empowered ? (row === 'front' ? (0.25 + (this.globalBuffs.frontAmp || 0)) : 0.25) : 0;
+    const empBonus = empowered ? (row === 'front' ? (ECON.empowerAtkBonus + (this.globalBuffs.frontAmp || 0)) : ECON.empowerAtkBonus) : 0;
 
     let atkPct = empBonus + (this.globalBuffs.dmg || 0);
-    let ratePct = (empowered && row === 'front' ? 0.15 : 0) + (this.globalBuffs.rate || 0);
+    let ratePct = (empowered && row === 'front' ? ECON.empowerFrontRateBonus : 0) + (this.globalBuffs.rate || 0);
     let hpFlat = 0;
     let critRate = 0.08 + (this.globalBuffs.critRate || 0);
     let critDmg = 1.55 + (this.globalBuffs.critDmg || 0);
@@ -353,7 +353,7 @@ class CombatEngine {
 
     // Massive AoE damage to all enemies
     const squadAtk = Math.max(120, [...this.frontUnits, ...this.backUnits].reduce((s, u) => s + u.atk, 0));
-    const dmg = squadAtk * (2.6 + (this.globalBuffs.bombDmg || 0));
+    const dmg = squadAtk * (ECON.bombBaseDmgMult + (this.globalBuffs.bombDmg || 0));
     for (const e of this.enemies) {
       this.damageEnemy(e, dmg, this.frontUnits[0] || this.backUnits[0], true, '#ffe08a');
     }
@@ -362,7 +362,7 @@ class CombatEngine {
   }
 
   enterOverdrive(silent = false) {
-    const dur = 6.0 * (1 + (this.globalBuffs.odDur || 0));
+    const dur = ECON.overdriveDurationSec * (1 + (this.globalBuffs.odDur || 0));
     this.overdriveTimer = dur;
     this.energy = 100;
     this.triggeredOverdrive = true;
@@ -455,7 +455,7 @@ class CombatEngine {
     // Overdrive countdown
     if (this.overdriveTimer > 0) {
       this.overdriveTimer -= dt;
-      this.energy = Math.max(0, (this.overdriveTimer / (6.0 * (1 + (this.globalBuffs.odDur || 0)))) * 100);
+      this.energy = Math.max(0, (this.overdriveTimer / (ECON.overdriveDurationSec * (1 + (this.globalBuffs.odDur || 0)))) * 100);
     }
 
     // Shield regen from items
@@ -498,7 +498,7 @@ class CombatEngine {
     for (const u of this.frontUnits) {
       u.fireCd -= dt;
       if (u.fireCd <= 0) {
-        const odRate = this.overdriveTimer > 0 ? 1.72 : 1.0;
+        const odRate = this.overdriveTimer > 0 ? ECON.overdriveRateMult : 1.0;
         const rate = (u.baseRate + u.rampBonus) * odRate * featherMult;
         u.fireCd = 1 / Math.max(0.6, rate);
         if (u.rampRate > 0) {
@@ -693,7 +693,7 @@ class CombatEngine {
   }
 
   fireUnitWeapon(u, isSupport) {
-    const odMult = this.overdriveTimer > 0 ? (1.45 + (u.odDmg || 0)) : 1.0;
+    const odMult = this.overdriveTimer > 0 ? (ECON.overdriveDmgMult + (u.odDmg || 0)) : 1.0;
     const baseDmg = u.atk * odMult * (isSupport ? 1.55 : 1.0);
     const shots = 1 + u.extraShot + (this.tempWeaponUp > 0 ? 1 : 0) + (this.overdriveTimer > 0 ? 1 : 0);
     const pierceBase = (this.syns.laser ? this.syns.laser.pierce : 0);
@@ -821,7 +821,7 @@ class CombatEngine {
     const x = isBoss ? this.w * 0.5 : (this.w * 0.12 + sp.lane * this.w * 0.76);
     const targetY = isBoss ? this.h * 0.20 : (60 + (Math.random() * 0.24) * this.h);
 
-    const hpBars = isBoss ? Math.max(1, Math.min(3, this.stage.plane || 1)) : 1;
+    const hpBars = isBoss ? Math.max(1, Math.min(3, planeDiff.bossHpBars || this.stage.plane || 1)) : 1;
     const enemy = {
       id: Math.random(),
       isBoss,
