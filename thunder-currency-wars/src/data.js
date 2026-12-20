@@ -1,0 +1,1070 @@
+// ==================== DATA DEFINITIONS ====================
+
+const RANKS = (() => {
+  const list = [];
+  const tiers = [
+    { code: 'A1', name: '青铜', subs: ['Ⅰ', 'Ⅱ', 'Ⅲ'], color: '#cd8c52', bg: 'rgba(205,140,82,0.16)' },
+    { code: 'A2', name: '翠钢', subs: ['Ⅰ', 'Ⅱ', 'Ⅲ'], color: '#45d483', bg: 'rgba(69,212,131,0.16)' },
+    { code: 'A3', name: '钴银', subs: ['Ⅰ', 'Ⅱ', 'Ⅲ'], color: '#74c0fc', bg: 'rgba(116,192,252,0.16)' },
+    { code: 'A4', name: '冰钛', subs: ['Ⅰ', 'Ⅱ', 'Ⅲ'], color: '#66e3ff', bg: 'rgba(102,227,255,0.16)' },
+    { code: 'A5', name: '紫金', subs: ['Ⅰ', 'Ⅱ', 'Ⅲ'], color: '#c084fc', bg: 'rgba(192,132,252,0.18)' },
+    { code: 'A6', name: '投资大师', subs: ['Ⅰ', 'Ⅱ', 'Ⅲ'], color: '#f472b6', bg: 'rgba(244,114,182,0.18)' },
+    { code: 'A7', name: '资本帝王', subs: ['Ⅰ', 'Ⅱ', 'Ⅲ'], color: '#fb923c', bg: 'rgba(251,146,60,0.20)' },
+  ];
+  let idx = 1;
+  for (const t of tiers) {
+    for (const s of t.subs) {
+      const diffScale = 1 + (idx - 1) * 0.14;
+      list.push({
+        idx,
+        code: t.code,
+        tierName: t.name,
+        title: `${t.code} ${t.name}${s}`,
+        short: `${t.name}${s}`,
+        color: t.color,
+        bg: t.bg,
+        hpMult: Number(diffScale.toFixed(2)),
+        dmgMult: Number((1 + (idx - 1) * 0.085).toFixed(2)),
+        rateMult: Number((1 + (idx - 1) * 0.014).toFixed(2)),
+        scoreValue: idx * 100,
+      });
+      idx++;
+    }
+  }
+  // A8 财富造物主 1~20阶 (idx 22~41)
+  for (let sub = 1; sub <= 20; sub++) {
+    const diffScale = 4.0 + (sub - 1) * 0.30;
+    list.push({
+      idx,
+      code: 'A8',
+      tierName: '财富造物主',
+      title: `A8 财富造物主·${sub}阶`,
+      short: `造物主·${sub}`,
+      color: '#ffe08a',
+      bg: 'rgba(255,224,138,0.22)',
+      hpMult: Number(diffScale.toFixed(2)),
+      dmgMult: Number((2.85 + (sub - 1) * 0.14).toFixed(2)),
+      rateMult: Number((1.30 + (sub - 1) * 0.015).toFixed(2)),
+      scoreValue: idx * 100,
+    });
+    idx++;
+  }
+  return list;
+})();
+
+// Per-Plane Escalation Multipliers (下一个阶段严格比上一个阶段更难!)
+const PLANE_DIFF = {
+  1: {
+    plane: 1, name: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    hpMult: 1.00, dmgMult: 1.00, rateMult: 1.00,
+    bossName: '铁壁巡航母舰', bossSprite: 'en_09',
+    subtitle: '联邦外环航道 · 经济起步与编队成形',
+  },
+  2: {
+    plane: 2, name: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    hpMult: 1.35, dmgMult: 1.25, rateMult: 1.12,
+    bossName: '暗金撕裂霸主', bossSprite: 'en_08',
+    subtitle: '高能黑洞跃迁 · 敌舰血量×1.35 / 火力×1.25 / 射速+12%',
+  },
+  3: {
+    plane: 3, name: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    hpMult: 1.80, dmgMult: 1.50, rateMult: 1.24,
+    bossName: '摩根虚空主宰', bossSprite: 'en_10',
+    subtitle: '终焉绯红深空 · 敌舰血量×1.80 / 火力×1.50 / 射速+24%',
+  },
+};
+
+function getRankByIdx(idx) {
+  const clamped = Math.max(1, Math.min(RANKS.length, idx || 1));
+  return RANKS[clamped - 1];
+}
+
+// 10 Synergies: 6 Factions + 4 Roles
+const SYNERGIES = {
+  federation: {
+    id: 'federation', name: '地球联邦', kind: '派系', color: '#60a5fa',
+    levels: [2, 4, 6],
+    desc: '全队射速与弹幕排数提升，高阶激活联邦火力网',
+    bonuses: [
+      { fireRate: 0.18, extraShot: 0, text: '全队攻速 +18%' },
+      { fireRate: 0.36, extraShot: 1, text: '全队攻速 +36%，主炮弹幕 +1 排' },
+      { fireRate: 0.65, extraShot: 2, text: '全队攻速 +65%，主炮弹幕 +2 排，伤害 +25%' },
+    ],
+  },
+  alien: {
+    id: 'alien', name: '星盟异种', kind: '派系', color: '#c084fc',
+    levels: [2, 3],
+    desc: '弹幕附带数据易伤，全队暴击率与暴击伤害飙升',
+    bonuses: [
+      { critRate: 0.22, critDmg: 0.35, text: '全队暴击率 +22%，暴伤 +35%' },
+      { critRate: 0.45, critDmg: 0.80, text: '全队暴击率 +45%，暴伤 +80%，命中易伤 +18%' },
+    ],
+  },
+  phoenix: {
+    id: 'phoenix', name: '燃爆凤凰', kind: '派系', color: '#fb7185',
+    levels: [2, 3],
+    desc: '攻击叠加燃素印记，叠满触发范围「燃爆冲击波」',
+    bonuses: [
+      { burnDmg: 0.65, radius: 72, text: '每 5 次命中引爆燃爆冲击（65% 攻击范围伤害）' },
+      { burnDmg: 1.45, radius: 110, text: '每 4 次命中引爆超级燃爆（145% 攻击 + 燃烧灼烧）' },
+    ],
+  },
+  frost: {
+    id: 'frost', name: '绝对零度', kind: '派系', color: '#38bdf8',
+    levels: [2, 3],
+    desc: '冰霜弹幕减速敌机与敌方弹幕，并提升护盾上限',
+    bonuses: [
+      { slow: 0.22, shieldBonus: 0.20, text: '敌弹速度 -22%，编队护盾 +20%' },
+      { slow: 0.42, shieldBonus: 0.45, text: '敌弹速度 -42%，编队护盾 +45%，周期冻结敌机' },
+    ],
+  },
+  night: {
+    id: 'night', name: '暗夜超维', kind: '派系', color: '#a78bfa',
+    levels: [2, 3, 4],
+    desc: '后台支援充能大幅加速，并周期召唤超维分身斩击清弹',
+    bonuses: [
+      { supportSpeed: 0.30, text: '后台支援频率 +30%' },
+      { supportSpeed: 0.60, slash: true, text: '后台支援 +60%，每 4 秒释放超维剑气斩消敌弹' },
+      { supportSpeed: 1.00, slash: true, dmg: 0.35, text: '后台支援 +100%，双倍超维剑气，全队伤害 +35%' },
+    ],
+  },
+  mars: {
+    id: 'mars', name: '星海战神', kind: '传奇', color: '#ffe08a',
+    levels: [1, 2, 3],
+    desc: '5费传奇战神羁绊：登场自带战神威压，共享超载暴走',
+    bonuses: [
+      { allDmg: 0.16, hpPct: 0.15, text: '全队伤害 +16%，护盾 +15%' },
+      { allDmg: 0.38, hpPct: 0.30, overdriveBonus: 0.35, text: '全队伤害 +38%，护盾 +30%，暴走伤害额外 +35%' },
+      { allDmg: 0.75, hpPct: 0.55, overdriveBonus: 0.70, text: '战神降世：全队伤害 +75%，开局即刻进入超级暴走！' },
+    ],
+  },
+  laser: {
+    id: 'laser', name: '穿透激光', kind: '职能', color: '#22d3ee',
+    levels: [2, 4],
+    desc: '激光与穿甲弹幕穿透多个敌人，对高血量 BOSS 增伤',
+    bonuses: [
+      { pierce: 1, bossDmg: 0.18, text: '弹幕额外穿透 +1 目标，对首领伤害 +18%' },
+      { pierce: 3, bossDmg: 0.45, text: '弹幕额外穿透 +3 目标，对首领伤害 +45%' },
+    ],
+  },
+  barrage: {
+    id: 'barrage', name: '弹幕风暴', kind: '职能', color: '#facc15',
+    levels: [2, 4],
+    desc: '全队弹幕数量扩张，每次射击附加侧翼散射火网',
+    bonuses: [
+      { bonusProjectiles: 1, text: '每次齐射额外发射 +1 枚副弹幕' },
+      { bonusProjectiles: 2, atkPct: 0.25, text: '每次齐射额外发射 +2 枚副弹幕，攻击力 +25%' },
+    ],
+  },
+  overdrive: {
+    id: 'overdrive', name: '暴走核心', kind: '职能', color: '#f97316',
+    levels: [2, 4],
+    desc: '暴走充能速率翻倍，进入超级暴走时回复护盾并狂暴输出',
+    bonuses: [
+      { energyGain: 0.55, odDmg: 0.30, text: '暴走充能 +55%，暴走增伤 +30%' },
+      { energyGain: 1.15, odDmg: 0.75, text: '暴走充能 +115%，暴走增伤 +75%，暴走恢复 25% 护盾' },
+    ],
+  },
+  wealth: {
+    id: 'wealth', name: '财富枢纽', kind: '职能', color: '#fde047',
+    levels: [2, 3],
+    desc: '货币战争滚雪球流派：空战击杀掉落额外星币，存款转化为伤害',
+    bonuses: [
+      { goldChance: 0.24, goldToDmg: 0.006, text: '击杀 24% 掉星币，每 1 星币提升全队 0.6% 伤害' },
+      { goldChance: 0.48, goldToDmg: 0.013, text: '击杀 48% 掉星币，每 1 星币提升全队 1.3% 伤害（上限+100%）' },
+    ],
+  },
+};
+
+// 18 Authentic Clover Classic Units (1~5 Cost) with dedicated recGear & altGear!
+const UNITS = [
+  // 1-Cost
+  {
+    id: 'p01', name: '雷霆突击', cost: 1, sprite: 'sp_p01', icon: 'ic_p01',
+    synergies: ['federation', 'barrage'], prefRow: 'front',
+    atk: 24, hp: 170, rate: 3.6, pattern: 'spread', color: '#a78bfa',
+    recGear: ['grav', 'beam', 'fort'], altGear: ['volt', 'over', 'omni'],
+    skillName: '三向脉冲', skillDesc: '前排领航：高速三向脉冲齐射；位置赋能提升 +25% 攻速。',
+  },
+  {
+    id: 'p02', name: '雷霆尖锋', cost: 1, sprite: 'sp_p02', icon: 'ic_p02',
+    synergies: ['federation', 'laser'], prefRow: 'front',
+    atk: 30, hp: 160, rate: 2.7, pattern: 'laser', color: '#38bdf8',
+    recGear: ['beam', 'grav', 'fort'], altGear: ['volt', 'moon', 'omni'],
+    skillName: '穿透粒子炮', skillDesc: '发射高能穿透粒子光束，轻松贯穿纵列敌机群。',
+  },
+  {
+    id: 'p03', name: '怒火凤凰', cost: 1, sprite: 'sp_p03', icon: 'ic_p03',
+    synergies: ['phoenix', 'barrage'], prefRow: 'back',
+    atk: 26, hp: 145, rate: 2.4, pattern: 'missile', color: '#fb7185',
+    recGear: ['over', 'mint', 'grav'], altGear: ['beam', 'volt', 'omni'],
+    skillName: '烈焰飞弹', skillDesc: '后台支援：周期发射追踪烈焰飞弹并叠加燃素印记。',
+  },
+  {
+    id: 'p04', name: '神魔异形', cost: 1, sprite: 'sp_p04', icon: 'ic_p04',
+    synergies: ['alien', 'laser'], prefRow: 'front',
+    atk: 28, hp: 165, rate: 2.9, pattern: 'crescent', color: '#d946ef',
+    recGear: ['beam', 'volt', 'fort'], altGear: ['grav', 'over', 'omni'],
+    skillName: '贯穿斩波', skillDesc: '发射宽幅月牙贯穿斩击波，高频破甲并触发暴击。',
+  },
+
+  // 2-Cost
+  {
+    id: 'p05', name: '极光幻影', cost: 2, sprite: 'sp_p05', icon: 'ic_p05',
+    synergies: ['federation', 'laser'], prefRow: 'back',
+    atk: 46, hp: 195, rate: 2.2, pattern: 'beam', color: '#60a5fa',
+    recGear: ['beam', 'fort', 'over'], altGear: ['grav', 'volt', 'mint'],
+    skillName: '天基极光炮', skillDesc: '后台支援：锁定高血量目标轰出超宽极光主炮！',
+  },
+  {
+    id: 'p06', name: '智慧曙光', cost: 2, sprite: 'sp_p06', icon: 'ic_p06',
+    synergies: ['federation', 'wealth'], prefRow: 'back',
+    atk: 36, hp: 205, rate: 2.8, pattern: 'spread', color: '#fde047',
+    recGear: ['mint', 'over', 'grav'], altGear: ['moon', 'fort', 'omni'],
+    skillName: '曙光吸金阵', skillDesc: '后台支援：散射星光弹幕，提升全队磁力拾取并额外产出星币！',
+  },
+  {
+    id: 'p08', name: 'X翼冰河', cost: 2, sprite: 'sp_p08', icon: 'ic_p08',
+    synergies: ['frost', 'overdrive'], prefRow: 'front',
+    atk: 38, hp: 235, rate: 3.1, pattern: 'frost', color: '#67e8f9',
+    recGear: ['soul', 'moon', 'over'], altGear: ['fort', 'grav', 'omni'],
+    skillName: '凝聚态冰刃', skillDesc: '前排领航：齐射寒霜冰棱减速敌机，加速全队暴走充能。',
+  },
+  {
+    id: 'p07', name: '魔王刀锋', cost: 2, sprite: 'sp_p07', icon: 'ic_p07',
+    synergies: ['night', 'overdrive'], prefRow: 'front',
+    atk: 42, hp: 220, rate: 3.3, pattern: 'blade', color: '#c084fc',
+    recGear: ['over', 'beam', 'grav'], altGear: ['volt', 'moon', 'omni'],
+    skillName: '暗黑超维刃', skillDesc: '前排领航：发射弧形暗夜刀光，暴走期间伤害暴增！',
+  },
+
+  // 3-Cost
+  {
+    id: 'p11', name: '焚天战隼', cost: 3, sprite: 'sp_p11', icon: 'ic_p11',
+    synergies: ['phoenix', 'overdrive'], prefRow: 'front',
+    atk: 58, hp: 280, rate: 3.5, pattern: 'flame', color: '#f97316',
+    recGear: ['over', 'grav', 'beam'], altGear: ['moon', 'fort', 'volt'],
+    skillName: '燃素升温炮', skillDesc: '持续命中不断升温，每轮叠加 2 层燃素并引爆烈焰冲击波！',
+  },
+  {
+    id: 'p10', name: '星河守望', cost: 3, sprite: 'sp_p10', icon: 'ic_p10',
+    synergies: ['frost', 'wealth'], prefRow: 'back',
+    atk: 48, hp: 265, rate: 2.4, pattern: 'prism', color: '#38bdf8',
+    recGear: ['mint', 'moon', 'soul'], altGear: ['over', 'fort', 'omni'],
+    skillName: '时空折跃补给', skillDesc: '后台支援：周期为前台回复护盾、冻结敌弹并空投黄金星币！',
+  },
+  {
+    id: 'p12', name: '超验幽灵', cost: 3, sprite: 'sp_p12', icon: 'ic_p12',
+    synergies: ['alien', 'barrage'], prefRow: 'back',
+    atk: 54, hp: 255, rate: 3.2, pattern: 'ghost', color: '#e879f9',
+    recGear: ['volt', 'beam', 'grav'], altGear: ['over', 'mint', 'omni'],
+    skillName: '数据流分裂弹', skillDesc: '后台支援：发射命中后二次分裂的数据追踪弹，强化全队暴击。',
+  },
+
+  // 4-Cost
+  {
+    id: 'p13', name: '天穹掠影', cost: 4, sprite: 'sp_p13', icon: 'ic_p13',
+    synergies: ['night', 'barrage'], prefRow: 'front',
+    atk: 78, hp: 340, rate: 4.0, pattern: 'twin', color: '#b7a7ff',
+    recGear: ['grav', 'volt', 'beam'], altGear: ['fort', 'over', 'moon'],
+    skillName: '双生谐振影', skillDesc: '前排领航：召唤双翼幻影同步发射双倍弹幕雨，火力铺满全屏！',
+  },
+  {
+    id: 'p14', name: '超荷风暴', cost: 4, sprite: 'sp_p14', icon: 'ic_p14',
+    synergies: ['alien', 'laser'], prefRow: 'front',
+    atk: 84, hp: 350, rate: 3.4, pattern: 'volt', color: '#60a5fa',
+    recGear: ['volt', 'beam', 'grav'], altGear: ['fort', 'over', 'omni'],
+    skillName: '虚电子连锁雷', skillDesc: '发射高能电磁链弹，命中后自动跳跃连锁电弧贯穿全场敌机！',
+  },
+
+  // 5-Cost Legendary Mars Mechas
+  {
+    id: 'm02', name: '自由悍将', cost: 5, sprite: 'sp_m02', icon: 'ic_m02', isMars: true,
+    synergies: ['mars', 'federation', 'barrage'], prefRow: 'front',
+    atk: 118, hp: 480, rate: 4.5, pattern: 'mars_barrage', color: '#fb7185',
+    recGear: ['grav', 'beam', 'fort'], altGear: ['volt', 'over', 'soul'],
+    skillName: '自由全弹发射', skillDesc: '【传奇战神】前台全弹齐射+跟踪导弹暴雨，清屏统治力拉满！',
+  },
+  {
+    id: 'm03', name: '暗夜神锋', cost: 5, sprite: 'sp_m03', icon: 'ic_m03', isMars: true,
+    synergies: ['mars', 'night', 'laser'], prefRow: 'front',
+    atk: 126, hp: 460, rate: 3.8, pattern: 'mars_blade', color: '#c084fc',
+    recGear: ['beam', 'volt', 'over'], altGear: ['grav', 'fort', 'moon'],
+    skillName: '超维双刃斩', skillDesc: '【传奇战神】挥出巨型金色双刃剑气，贯穿 BOSS 并斩碎沿途敌弹！',
+  },
+  {
+    id: 'm06', name: '永烬荒炎', cost: 5, sprite: 'sp_m06', icon: 'ic_m06', isMars: true,
+    synergies: ['mars', 'phoenix', 'overdrive'], prefRow: 'front',
+    atk: 132, hp: 470, rate: 3.7, pattern: 'mars_phoenix', color: '#f97316',
+    recGear: ['over', 'grav', 'moon'], altGear: ['beam', 'fort', 'soul'],
+    skillName: '永烬天火凤鸣', skillDesc: '【传奇战神】引爆全屏烈焰燃爆火海，极速充能全队超级暴走！',
+  },
+  {
+    id: 'm04', name: '冰河领主', cost: 5, sprite: 'sp_m04', icon: 'ic_m04', isMars: true,
+    synergies: ['mars', 'frost', 'wealth'], prefRow: 'back',
+    atk: 112, hp: 450, rate: 3.0, pattern: 'mars_glacier', color: '#38bdf8',
+    recGear: ['mint', 'over', 'grav'], altGear: ['moon', 'soul', 'beam'],
+    skillName: '绝对零度印钞', skillDesc: '【传奇战神】后台周期冻结全场敌机并空投钻石星币雨，攻财双绝！',
+  },
+  {
+    id: 'm08', name: '幻翎千影', cost: 5, sprite: 'sp_m08', icon: 'ic_m08', isMars: true,
+    synergies: ['mars', 'night', 'overdrive'], prefRow: 'back',
+    atk: 116, hp: 440, rate: 3.6, pattern: 'mars_feather', color: '#f472b6',
+    recGear: ['over', 'mint', 'volt'], altGear: ['grav', 'beam', 'moon'],
+    skillName: '千影羽翼共舞', skillDesc: '【传奇战神】后台赋予全队 +35% 攻速，漫天跟踪光羽狂暴追击！',
+  },
+];
+
+const UNIT_MAP = Object.fromEntries(UNITS.map(u => [u.id, u]));
+
+// Shop odds by team level (Lv 1 to Lv 10; up to 10 deployed: 4 front + 6 back!)
+const LEVEL_CAP = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10];
+const LEVEL_XP = [0, 2, 4, 6, 10, 14, 20, 28, 38, 50, 999];
+const SHOP_ODDS = {
+  1: [100, 0, 0, 0, 0],
+  2: [75, 25, 0, 0, 0],
+  3: [55, 33, 12, 0, 0],
+  4: [42, 34, 18, 6, 0],
+  5: [30, 32, 24, 11, 3],
+  6: [20, 28, 28, 17, 7],
+  7: [14, 22, 28, 24, 12],
+  8: [10, 16, 24, 28, 22],
+  9: [6, 12, 20, 32, 30],
+  10: [4, 8, 16, 32, 40],
+};
+
+// Base Gear (6) + Advanced Mars Gear (9)
+const BASE_ITEMS = {
+  atk: { id: 'atk', name: '巡航导弹核', icon: 'eq_atk', tier: 'base', stats: { atkPct: 0.22 }, desc: '攻击力 +22%' },
+  spd: { id: 'spd', name: '机关炮模组', icon: 'eq_spd', tier: 'base', stats: { ratePct: 0.22 }, desc: '攻击速度 +22%' },
+  def: { id: 'def', name: '金刚合金盾', icon: 'eq_def', tier: 'base', stats: { hpFlat: 180 }, desc: '编队护盾 +180' },
+  eng: { id: 'eng', name: '聚能暴走核', icon: 'eq_eng', tier: 'base', stats: { energyPct: 0.35 }, desc: '暴走充能 +35%' },
+  crt: { id: 'crt', name: '闪电球线圈', icon: 'eq_crt', tier: 'base', stats: { critRate: 0.22 }, desc: '暴击率 +22%' },
+  eco: { id: 'eco', name: '晶矿采集器', icon: 'eq_eco', tier: 'base', stats: { goldDrop: 0.14 }, desc: '击杀额外 +14% 掉星币' },
+};
+
+const ADV_ITEMS = {
+  grav: {
+    id: 'grav', name: '反重力推进器', icon: 'eq_adv_grav', tier: 'adv',
+    recipe: ['atk', 'spd'],
+    stats: { atkPct: 0.32, ratePct: 0.35, rampRate: 0.04 },
+    desc: '攻击+32%，攻速+35%，每次射击无限叠加 +4% 攻速（致敬星铁反重力皮靴！）',
+  },
+  beam: {
+    id: 'beam', name: '死光超导主炮', icon: 'eq_adv_beam', tier: 'adv',
+    recipe: ['atk', 'crt'],
+    stats: { atkPct: 0.45, critRate: 0.32, critDmg: 0.55 },
+    desc: '攻击+45%，暴击+32%，暴伤+55%，单点毁灭打击',
+  },
+  fort: {
+    id: 'fort', name: '强袭重装炮台', icon: 'eq_adv_fort', tier: 'adv',
+    recipe: ['atk', 'def'],
+    stats: { atkPct: 0.35, hpFlat: 320, extraShot: 1 },
+    desc: '攻击+35%，护盾+320，主炮弹幕额外 +1 排',
+  },
+  over: {
+    id: 'over', name: '暴走过载引擎', icon: 'eq_adv_over', tier: 'adv',
+    recipe: ['spd', 'eng'],
+    stats: { ratePct: 0.38, energyPct: 0.70, odDmg: 0.40 },
+    desc: '攻速+38%，暴走充能+70%，超级暴走期间增伤 +40%',
+  },
+  volt: {
+    id: 'volt', name: '风暴连锁电翼', icon: 'eq_adv_volt', tier: 'adv',
+    recipe: ['spd', 'crt'],
+    stats: { ratePct: 0.35, critRate: 0.30, chainVolt: true },
+    desc: '攻速+35%，暴击+30%，暴击触发连锁闪电弹射',
+  },
+  mint: {
+    id: 'mint', name: '星际印钞核心', icon: 'eq_adv_mint', tier: 'adv',
+    recipe: ['eng', 'eco'],
+    stats: { energyPct: 0.45, goldDrop: 0.32, roundGold: 3 },
+    desc: '暴走充能+45%，击杀+32%掉星币，每回合结束额外派息 +3 星币！',
+  },
+  soul: {
+    id: 'soul', name: '止战金魂壁垒', icon: 'eq_adv_soul', tier: 'adv',
+    recipe: ['def', 'def'],
+    stats: { hpFlat: 580, shieldRegen: 22 },
+    desc: '护盾+580，战斗中每秒自动修复 22 点护盾',
+  },
+  moon: {
+    id: 'moon', name: '原力月光护盾', icon: 'eq_adv_moon', tier: 'adv',
+    recipe: ['def', 'eng'],
+    stats: { hpFlat: 360, energyPct: 0.50, odShield: 160 },
+    desc: '护盾+360，充能+50%，每次进入超级暴走立即恢复 160 护盾',
+  },
+  omni: {
+    id: 'omni', name: '超维战神模块', icon: 'eq_adv_omni', tier: 'adv',
+    recipe: ['any', 'any'],
+    stats: { atkPct: 0.35, ratePct: 0.28, hpFlat: 240, critRate: 0.22, goldDrop: 0.16 },
+    desc: '攻击+35%，攻速+28%，护盾+240，暴击+22%，掉币+16%',
+  },
+};
+
+const ALL_ITEMS = { ...BASE_ITEMS, ...ADV_ITEMS };
+
+function synthesizeItem(idA, idB) {
+  const pair = [idA, idB].sort().join('+');
+  for (const adv of Object.values(ADV_ITEMS)) {
+    if (adv.id === 'omni') {
+      continue;
+    }
+    const r = [...adv.recipe].sort().join('+');
+    if (r === pair) {
+      return adv.id;
+    }
+  }
+  return 'omni';
+}
+
+function getRecipesForBaseItem(baseId) {
+  const list = [];
+  for (const otherId of Object.keys(BASE_ITEMS)) {
+    const advId = synthesizeItem(baseId, otherId);
+    list.push({
+      otherId,
+      other: BASE_ITEMS[otherId],
+      advId,
+      adv: ADV_ITEMS[advId],
+      isDedicated: advId !== 'omni',
+    });
+  }
+  // Dedicated recipes first
+  list.sort((a, b) => (b.isDedicated ? 1 : 0) - (a.isDedicated ? 1 : 0));
+  return list;
+}
+
+// 5 Curated Strategy Guide Lineups (支持满编 4前台 + 6后台 10人口体系)
+const GUIDE_COMPS = [
+  {
+    id: 'guide_fed_grav',
+    name: '联邦反重力极速流',
+    badge: 'S+ 新手首选 · 赌3★神阵',
+    color: '#60a5fa',
+    summary: '致敬星铁1费反重力流！低费追3★雷霆突击叠加无限射速，6后台火力全开+自由悍将全屏弹幕轰炸。',
+    synergies: ['地球联邦(6)', '弹幕风暴(4)', '星海战神(2)'],
+    frontUnits: ['p01', 'p02', 'm02', 'p13'],
+    backUnits: ['p05', 'p06', 'p12', 'p03', 'm08', 'p10'],
+    carries: ['p01', 'm02'],
+    gearRecs: [
+      { unitId: 'p01', role: '前期主C (追3★)', items: ['grav', 'beam', 'fort'] },
+      { unitId: 'm02', role: '后期战神主C', items: ['grav', 'beam', 'fort'] },
+      { unitId: 'p06', role: '经济核心辅助', items: ['mint'] },
+    ],
+    tips: '前期存钱吃满 50 星币利息，在 Lv.3~Lv.4 慢D把【雷霆突击】追到 3★ 并合出【反重力推进器】；利用 4/9 关打包补给快速升 9 人口，满编 6 后台支援火力覆盖全屏！',
+  },
+  {
+    id: 'guide_phoenix_od',
+    name: '永烬凤凰暴走燃爆流',
+    badge: 'S 爆发清屏 · 暴走连爆',
+    color: '#fb7185',
+    summary: '高频叠加燃素引爆大范围燃爆冲击波，配合暴走核心与6后台支援瞬间进入超级暴走火海清屏！',
+    synergies: ['燃爆凤凰(3)', '暴走核心(4)', '星海战神(3)'],
+    frontUnits: ['p11', 'm06', 'p07', 'p08'],
+    backUnits: ['p03', 'm08', 'm04', 'p10', 'p12', 'p05'],
+    carries: ['p11', 'm06'],
+    gearRecs: [
+      { unitId: 'm06', role: '终极战神主C', items: ['over', 'grav', 'moon'] },
+      { unitId: 'p11', role: '中期燃爆核', items: ['over', 'beam', 'moon'] },
+      { unitId: 'p03', role: '后台挂火辅', items: ['mint'] },
+    ],
+    tips: '前期用【怒火凤凰+X翼冰河+魔王刀锋】过渡，中期拿到【焚天战隼】立刻发力；5费【永烬荒炎+幻翎千影+冰河领主】三战神齐聚开局即刻超级暴走！',
+  },
+  {
+    id: 'guide_night_blade',
+    name: '暗夜超维双刃清弹流',
+    badge: 'S+ 高段位A8冲榜',
+    color: '#c084fc',
+    summary: '4暗夜超维让6后台支援频率直接翻倍！超维剑气斩碎敌方满屏弹幕，高段位A8冲榜必学。',
+    synergies: ['暗夜超维(4)', '星海战神(3)', '暴走核心(2)'],
+    frontUnits: ['m03', 'p13', 'p07', 'p04'],
+    backUnits: ['m08', 'p12', 'p05', 'p10', 'm04', 'p06'],
+    carries: ['m03', 'p13'],
+    gearRecs: [
+      { unitId: 'm03', role: '核心斩弹战神', items: ['beam', 'volt', 'over'] },
+      { unitId: 'p13', role: '双生弹幕副C', items: ['grav', 'volt'] },
+      { unitId: 'm08', role: '后台全队提速', items: ['over', 'mint'] },
+    ],
+    tips: '4暗夜超维把后台支援冷却压到极致，塞满 6 架后台支援机弹幕如雨；遭遇关量力选择中/高危拿进阶装备，快速拉 Lv.8~Lv.9 搜【暗夜神锋+幻翎千影】！',
+  },
+  {
+    id: 'guide_frost_wealth',
+    name: '冰河印钞大亨滚雪球',
+    badge: 'A+ 经济碾压 · 越富越强',
+    color: '#38bdf8',
+    summary: '3财富枢纽把存款星币转化为全队巨额增伤！搭配奖励关与遭遇悬赏，轻松攒百币拉满10人口战神阵！',
+    synergies: ['绝对零度(3)', '财富枢纽(3)', '地球联邦(4)'],
+    frontUnits: ['p08', 'p01', 'p02', 'm02'],
+    backUnits: ['m04', 'p10', 'p06', 'p05', 'm08', 'p03'],
+    carries: ['m04', 'p08'],
+    gearRecs: [
+      { unitId: 'm04', role: '冰河印钞战神', items: ['mint', 'over', 'grav'] },
+      { unitId: 'p08', role: '前排冰盾主坦', items: ['soul', 'moon', 'fort'] },
+      { unitId: 'p10', role: '后台回盾产币', items: ['mint'] },
+    ],
+    tips: '利用每阶段 2/7 关的奖励关卡与【智慧曙光+星河守望】疯狂印钞，攒够 80+ 星币享受全队翻倍增伤，后期直接拉 Lv.10 搜 3★ 传奇战神！',
+  },
+  {
+    id: 'guide_alien_volt',
+    name: '异种链雷贯通激光流',
+    badge: 'S 暴击融化BOSS',
+    color: '#a78bfa',
+    summary: '星盟异种超高暴击暴伤 + 4穿透激光专克高血量 BOSS，6后台炮火齐鸣瞬间蒸发全场。',
+    synergies: ['星盟异种(3)', '穿透激光(4)', '星海战神(2)'],
+    frontUnits: ['p14', 'p04', 'p02', 'm03'],
+    backUnits: ['p05', 'p12', 'p06', 'p10', 'm08', 'p03'],
+    carries: ['p14', 'p05'],
+    gearRecs: [
+      { unitId: 'p14', role: '连锁雷电主C', items: ['volt', 'beam', 'grav'] },
+      { unitId: 'p05', role: '后台天基激光', items: ['beam', 'fort'] },
+      { unitId: 'p12', role: '数据分裂增爆', items: ['volt'] },
+    ],
+    tips: '利用【神魔异形+雷霆尖锋+极光幻影】前期稳血，4费【超荷风暴】佩戴【风暴连锁电翼+死光超导主炮】后暴击弹射全场，专杀高危遭遇与位面首领！',
+  },
+];
+
+// 6 Investment Environments (chosen at run start)
+const ENVIRONMENTS = [
+  {
+    id: 'bull_market', name: '星际大牛市', icon: '📈', color: '#ffe08a',
+    desc: '最大存钱利息上限提升至 +8 星币（80星币吃满），开局额外赠送 6 星币！',
+    effect: { maxInterest: 8, startGold: 6 },
+  },
+  {
+    id: 'arms_rush', name: '军备狂潮', icon: '⚡', color: '#60a5fa',
+    desc: '每回合获得 2 次免费刷新商店机会，且开局额外赠送 1 件简易装备。',
+    effect: { freeRerollsPerRound: 2, startItems: 1 },
+  },
+  {
+    id: 'crystal_rain', name: '水晶陨石雨', icon: '💎', color: '#38bdf8',
+    desc: '空战中敌机掉落黄金星币与武器升级球的概率翻倍！',
+    effect: { lootMult: 2.0 },
+  },
+  {
+    id: 'mars_era', name: '战神降临纪元', icon: '👑', color: '#f472b6',
+    desc: '商店高费战机与 5 费传奇战神刷新概率大幅提前，4级即可刷出战神！',
+    effect: { highTierBoost: true },
+  },
+  {
+    id: 'overdrive_zone', name: '超载引力带', icon: '🔥', color: '#f97316',
+    desc: '全队暴走充能速度 +60%，每次战斗额外获得 +1 枚终极雷霆爆弹！',
+    effect: { energyMult: 1.6, extraBomb: 1 },
+  },
+  {
+    id: 'fortress_fund', name: '联邦军工基金', icon: '🛡️', color: '#45d483',
+    desc: '指挥官初始生命 +25，编队护盾 +25%，每次连胜额外 +2 星币！',
+    effect: { startHp: 25, shieldMult: 1.25, winStreakGold: 2 },
+  },
+];
+
+// 15 Investment Strategies (Silver / Gold / Prismatic 3-choose-1 at nodes 1-3, 2-2, 3-1)
+const STRATEGIES = [
+  { id: 'compound_king', name: '复利之王', tier: 'gold', desc: '立即获得 14 星币，且最大利息上限 +3！', apply: (g) => { g.gold += 14; g.maxInterest += 3; } },
+  { id: 'free_roll_pass', name: '无限黑市券', tier: 'silver', desc: '立即获得 5 次免费刷新，且后续每回合 +1 次免费刷新。', apply: (g) => { g.freeRerolls += 5; g.freeRerollsPerRound += 1; } },
+  { id: 'fast_level', name: '跃迁扩编协议', tier: 'gold', desc: '编队等级立即 +1（突破人口上限），并获得 6 星币！', apply: (g) => { g.gainXp(999, true); g.gold += 6; } },
+  { id: 'mars_airdrop', name: '战神紧急空投', tier: 'prismatic', desc: '立即空投 1 架随机 5 费传奇战神 + 1 件进阶战神装备！', apply: (g) => { g.grantRandomMars(); g.grantRandomAdvItem(); } },
+  { id: 'gear_foundry', name: '雷霆军工坊', tier: 'gold', desc: '立即获得 3 件简易装备与 1 把额外拆装体验。', apply: (g) => { g.grantRandomBaseItem(); g.grantRandomBaseItem(); g.grantRandomBaseItem(); } },
+  { id: 'super_overdrive', name: '永恒暴走芯片', tier: 'prismatic', desc: '全队伤害 +28%，超级暴走持续时间延长 50%！', apply: (g) => { g.globalBuffs.dmg += 0.28; g.globalBuffs.odDur += 0.50; } },
+  { id: 'emergency_heal', name: '星港紧急维修', tier: 'silver', desc: '立即恢复 35 点指挥官生命，编队护盾上限 +30%！', apply: (g) => { g.cmdHp = Math.min(g.maxCmdHp, g.cmdHp + 35); g.globalBuffs.shield += 0.30; } },
+  { id: 'glass_cannon', name: '零和风险投资', tier: 'prismatic', desc: '全队伤害 +45%，攻速 +25%，每次胜利额外掠夺 +5 星币！', apply: (g) => { g.globalBuffs.dmg += 0.45; g.globalBuffs.rate += 0.25; g.globalBuffs.winGold += 5; } },
+  { id: 'backline_amp', name: '僚机协同矩阵', tier: 'gold', desc: '后台支援机位输出与频率 +50%，并立即赠送 8 星币。', apply: (g) => { g.globalBuffs.backAmp += 0.50; g.gold += 8; } },
+  { id: 'frontline_ace', name: '王牌领航赋能', tier: 'gold', desc: '前台领航战机获得双倍位置赋能效果，护盾 +35%！', apply: (g) => { g.globalBuffs.frontAmp += 0.35; g.globalBuffs.shield += 0.35; } },
+  { id: 'star_dup', name: '量子升星复制器', tier: 'prismatic', desc: '立即复制你当前最高星级/最高费的 1 架战机（触发三合一升星！）', apply: (g) => { g.duplicateBestUnit(); } },
+  { id: 'crit_storm', name: '超维暴击协议', tier: 'silver', desc: '全队暴击率 +25%，暴击伤害 +45%！', apply: (g) => { g.globalBuffs.critRate += 0.25; g.globalBuffs.critDmg += 0.45; } },
+  { id: 'bomb_stockpile', name: '终极兵器弹药库', tier: 'silver', desc: '每场空战额外携带 +1 枚终极雷霆爆弹，且爆弹伤害翻倍！', apply: (g) => { g.globalBuffs.extraBomb += 1; g.globalBuffs.bombDmg += 1.0; } },
+  { id: 'tax_rebate', name: '星际退税法案', tier: 'silver', desc: '立即获得 10 星币；每次购买经验返还 1 星币。', apply: (g) => { g.gold += 10; g.globalBuffs.xpRebate += 1; } },
+  { id: 'crystal_magnet', name: '全屏超导磁铁', tier: 'silver', desc: '战斗中自动吸附全屏水晶与道具，击杀额外 +15% 掉币！', apply: (g) => { g.globalBuffs.fullMagnet = true; g.globalBuffs.goldDrop += 0.15; } },
+];
+
+// Encounter Difficulty Tiers (致敬星铁货币战争「遭遇节点」自选难度博弈!)
+const ENCOUNTER_TIERS = [
+  {
+    id: 'low',
+    name: '低危稳健遭遇',
+    badge: '风险低 · 稳拿收益',
+    tierClass: 'tier-silver',
+    color: '#93c5fd',
+    hpMult: 0.88,
+    dmgMult: 0.88,
+    cmdLossMult: 0.75,
+    bonusGold: 6,
+    rewardBase: 1,
+    rewardAdv: 0,
+    rewardUnitCost: 0,
+    desc: '敌舰强度 ×0.88。适合阵容尚未成型时稳血过渡，胜利稳拿 +6 星币与 1 件简易装备。',
+  },
+  {
+    id: 'mid',
+    name: '中危悬赏遭遇',
+    badge: '风险适中 · 双倍军工',
+    tierClass: 'tier-gold',
+    color: '#ffe08a',
+    hpMult: 1.28,
+    dmgMult: 1.18,
+    cmdLossMult: 1.0,
+    bonusGold: 12,
+    rewardBase: 2,
+    rewardAdv: 0,
+    rewardUnitCost: 2,
+    desc: '敌舰强度 ×1.28。击败赏金舰队可赢取 +12 星币、2 件简易装备及 1 架随机 2/3 费战机！',
+  },
+  {
+    id: 'high',
+    name: '高危极限遭遇',
+    badge: '极高风险 · 战神大奖',
+    tierClass: 'tier-prismatic',
+    color: '#f472b6',
+    hpMult: 1.72,
+    dmgMult: 1.42,
+    cmdLossMult: 1.35,
+    bonusGold: 20,
+    rewardBase: 0,
+    rewardAdv: 1,
+    rewardUnitCost: 4,
+    desc: '敌舰强度 ×1.72！战败将承受高额扣血；若成功击溃直接爆出 +20 星币 + 1 件战神进阶装 + 1 架高费/传奇战机！',
+  },
+];
+
+// Supply Bundle Generator (战机与装备打包补给阶段 · 三选一)
+function generateSupplyBundles(plane, isPreBoss) {
+  const randPick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const baseKeys = Object.keys(BASE_ITEMS);
+  const advKeys = Object.keys(ADV_ITEMS).filter((k) => k !== 'omni');
+
+  const unitsByCost = (minC, maxC) => UNITS.filter((u) => u.cost >= minC && u.cost <= maxC);
+  const pickUnitId = (minC, maxC) => randPick(unitsByCost(minC, maxC)).id;
+
+  if (plane === 1 && !isPreBoss) {
+    // 1-4 Early Supply Pack
+    return [
+      {
+        id: 'sup_front_pack',
+        name: '前线火力军需包',
+        tier: 'silver',
+        tag: '战机×2 + 进攻散件',
+        units: [pickUnitId(1, 2), pickUnitId(2, 2)],
+        items: ['atk', randPick(['spd', 'crt'])],
+        gold: 4,
+        freeRolls: 1,
+        desc: '迅速扩充前台战力，直接附带「反重力/超导」核心合成散件！',
+      },
+      {
+        id: 'sup_econ_pack',
+        name: '星海金融财团包',
+        tier: 'gold',
+        tag: '经济战机 + 暴富星币',
+        units: [randPick(['p06', 'p10'])],
+        items: ['eco', randPick(['eng', 'def'])],
+        gold: 11,
+        freeRolls: 2,
+        desc: '主打财富滚雪球！直接带走经济核心战机 + 11 星币吃满高额利息。',
+      },
+      {
+        id: 'sup_core_pack',
+        name: '高阶原型试验包',
+        tier: 'prismatic',
+        tag: '3费核心 + 双简易装',
+        units: [pickUnitId(3, 3)],
+        items: [randPick(baseKeys), randPick(baseKeys)],
+        gold: 5,
+        freeRolls: 0,
+        desc: '提前拿到 3 费核心王牌战机 + 2 件散件，落地直接合成战神进阶装！',
+      },
+    ];
+  }
+
+  if (plane === 1 && isPreBoss) {
+    // 1-9 Pre-Boss 1 Supply Pack
+    return [
+      {
+        id: 'sup_p1_boss_a',
+        name: '破盾突击整备包',
+        tier: 'gold',
+        tag: '3费双机 + 进阶神装',
+        units: [pickUnitId(3, 3), pickUnitId(2, 3)],
+        items: [randPick(['grav', 'beam', 'fort'])],
+        gold: 6,
+        freeRolls: 1,
+        desc: '为 1-10 铁壁巡航母舰准备的重火力打包，落地即送成品进阶神装！',
+      },
+      {
+        id: 'sup_p1_boss_b',
+        name: '紫卡王牌空投包',
+        tier: 'prismatic',
+        tag: '4费紫卡 + 2件散件',
+        units: [pickUnitId(4, 4)],
+        items: ['atk', 'spd'],
+        gold: 5,
+        freeRolls: 2,
+        desc: '提前空投 4 费王牌（天穹掠影/超荷风暴）+ 反重力推进器全套散件！',
+      },
+      {
+        id: 'sup_p1_boss_c',
+        name: '扩编后勤支援包',
+        tier: 'silver',
+        tag: '后台支援×2 + 12星币',
+        units: [randPick(['p05', 'p06', 'p10', 'p12']), randPick(['p03', 'p05', 'p12'])],
+        items: ['eng', 'def'],
+        gold: 12,
+        freeRolls: 2,
+        desc: '一键填满 6 席后台支援编队 + 丰厚星币用于升人口或追三星！',
+      },
+    ];
+  }
+
+  if (plane === 2) {
+    // 2-4 & 2-9 Mid-Late Supply Pack
+    return [
+      {
+        id: 'sup_p2_mars',
+        name: isPreBoss ? '传奇战神降临包' : '高阶王牌武装包',
+        tier: 'prismatic',
+        tag: isPreBoss ? '5费战神 + 战神进阶装' : '4费王牌×2 + 进阶装',
+        units: isPreBoss ? [pickUnitId(5, 5)] : [pickUnitId(4, 4), pickUnitId(3, 4)],
+        items: [randPick(advKeys)],
+        gold: 6,
+        freeRolls: 1,
+        desc: isPreBoss
+          ? '决战空投！直接交付 1 架 5 费传奇雷霆战神 + 1 件战神进阶神装！'
+          : '双高费王牌战机打包空投，附带成品进阶神装瞬间锁血反击！',
+      },
+      {
+        id: 'sup_p2_forge',
+        name: '军工豪华锻造包',
+        tier: 'gold',
+        tag: '3费战机 + 进阶装 + 散件',
+        units: [pickUnitId(3, 4)],
+        items: [randPick(advKeys), randPick(baseKeys)],
+        gold: 10,
+        freeRolls: 2,
+        desc: '装备党最爱！一口气补齐核心神装并额外赠送 10 星币与 2 次免费刷新。',
+      },
+      {
+        id: 'sup_p2_fleet',
+        name: '满编财团补给包',
+        tier: 'silver',
+        tag: '双战机 + 16星币 + 3免费刷',
+        units: [pickUnitId(2, 3), pickUnitId(3, 4)],
+        items: [randPick(['eco', 'eng']), randPick(['atk', 'spd'])],
+        gold: 16,
+        freeRolls: 3,
+        desc: '超级运营礼包！大笔星币直接助你冲刺 Lv.8~Lv.9 满编 10 人口舰队！',
+      },
+    ];
+  }
+
+  // Plane 3 (3-4 & 3-9 Endgame Mega Supply Pack!)
+  return [
+    {
+      id: 'sup_p3_mars2',
+      name: isPreBoss ? '终极战神决战包' : '星海战神双核包',
+      tier: 'prismatic',
+      tag: isPreBoss ? '5费战神×2 + 进阶神装' : '5费战神 + 4费王牌 + 进阶装',
+      units: isPreBoss ? [pickUnitId(5, 5), pickUnitId(5, 5)] : [pickUnitId(5, 5), pickUnitId(4, 4)],
+      items: [randPick(advKeys)],
+      gold: 8,
+      freeRolls: 2,
+      desc: '顶级终局空投！助你直接凑出 2★ 甚至 3★ 传奇战神决战摩根虚空主宰！',
+    },
+    {
+      id: 'sup_p3_armory',
+      name: '神装满配军械包',
+      tier: 'gold',
+      tag: '5费战神 + 双战神进阶装',
+      units: [pickUnitId(5, 5)],
+      items: [randPick(['grav', 'beam', 'over']), randPick(['volt', 'soul', 'moon', 'fort'])],
+      gold: 6,
+      freeRolls: 2,
+      desc: '瞬间武装你的核心主C！一次性交付 2 件成品战神进阶神装 + 1 架传奇战神！',
+    },
+    {
+      id: 'sup_p3_tycoon',
+      name: '财富造物主金库包',
+      tier: 'gold',
+      tag: '5费战神 + 24星币 + 5免费刷',
+      units: [pickUnitId(5, 5)],
+      items: [randPick(advKeys)],
+      gold: 24,
+      freeRolls: 5,
+      desc: '疯狂 D 牌追三星终极神格！24 星币 + 5 次免费刷新 + 传奇战神 + 进阶神装！',
+    },
+  ];
+}
+
+// 30 Stages across 3 Planes (10 stages per plane: normal / reward / supply / encounter / boss!)
+const STAGES = [
+  // ==================== PLANE 1: 霓虹轨道都市 (1-1 ~ 1-10) ====================
+  {
+    id: '1-1', plane: 1, step: 1, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '轨道前哨巡逻', type: 'normal', duration: 18, baseGold: 6,
+    enemies: [
+      { sprite: 'en_01', name: '星盟巡航机', count: 6, hp: 145, dmg: 9, fireRate: 0.7, pattern: 'aim', score: 60 },
+      { sprite: 'en_05', name: '蓝翼护卫舰', count: 2, hp: 290, dmg: 12, fireRate: 0.62, pattern: 'fan3', score: 120 },
+    ],
+    rewardItem: 'base', affix: '标准侦察编队',
+  },
+  {
+    id: '1-2', plane: 1, step: 2, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '🎁 奖励关 · 水晶矿船护航', type: 'reward', duration: 16, baseGold: 10,
+    enemies: [
+      { sprite: 'en_01', name: '水晶运输机', count: 10, hp: 115, dmg: 4, fireRate: 0.3, pattern: 'aim', score: 90, lootPinata: true },
+      { sprite: 'en_05', name: '黄金宝库舰', count: 2, hp: 260, dmg: 5, fireRate: 0.35, pattern: 'fan3', score: 180, lootPinata: true },
+    ],
+    rewardItem: 'base', affix: '🎁 福利奖励关：低攻击高爆率，疯狂掉落星币与道具！',
+  },
+  {
+    id: '1-3', plane: 1, step: 3, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '霓虹航道防线', type: 'normal', duration: 19, baseGold: 6,
+    enemies: [
+      { sprite: 'en_01', name: '星盟巡航机', count: 8, hp: 185, dmg: 11, fireRate: 0.78, pattern: 'aim', score: 70 },
+      { sprite: 'en_05', name: '蓝翼重装舰', count: 3, hp: 380, dmg: 14, fireRate: 0.7, pattern: 'fan3', score: 150 },
+    ],
+    rewardItem: 'none', affix: '双翼协同防线',
+  },
+  {
+    id: '1-4', plane: 1, step: 4, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '📦 打包补给 · 轨道军需空投', type: 'supply', isPreBoss: false, duration: 0, baseGold: 6,
+    enemies: [], rewardItem: 'none', affix: '📦 战机+装备打包三选一，免费领取并推进波次！',
+  },
+  {
+    id: '1-5', plane: 1, step: 5, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '⚔️ 遭遇关 · 轨道赏金猎人', type: 'encounter', duration: 22, baseGold: 7,
+    enemies: [
+      { sprite: 'en_05', name: '赏金重装舰', count: 5, hp: 460, dmg: 15, fireRate: 0.82, pattern: 'fan3', score: 190 },
+      { sprite: 'en_08', name: '赏金突击首领', count: 2, hp: 780, dmg: 18, fireRate: 0.88, pattern: 'fan5', score: 310 },
+    ],
+    rewardItem: 'none', affix: '⚔️ 自选低/中/高三档悬赏难度，赢取丰厚装备与星币！',
+  },
+  {
+    id: '1-6', plane: 1, step: 6, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '天枢塔突破战', type: 'normal', duration: 20, baseGold: 7,
+    enemies: [
+      { sprite: 'en_01', name: '近卫战机', count: 8, hp: 240, dmg: 12, fireRate: 0.82, pattern: 'aim', score: 85 },
+      { sprite: 'en_05', name: '天枢护航舰', count: 4, hp: 500, dmg: 16, fireRate: 0.78, pattern: 'fan3', score: 180 },
+    ],
+    rewardItem: 'base', triggerStrategy: true, affix: '通关解锁【📊 投资策略三选一】！',
+  },
+  {
+    id: '1-7', plane: 1, step: 7, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '🎁 奖励关 · 星际运钞舰队', type: 'reward', duration: 17, baseGold: 12,
+    enemies: [
+      { sprite: 'en_01', name: '运钞无人机', count: 11, hp: 160, dmg: 5, fireRate: 0.32, pattern: 'aim', score: 100, lootPinata: true },
+      { sprite: 'en_08', name: '金库旗舰', count: 2, hp: 480, dmg: 6, fireRate: 0.38, pattern: 'ring', score: 260, lootPinata: true },
+    ],
+    rewardItem: 'base', affix: '🎁 满屏金矿与装备箱福利关！',
+  },
+  {
+    id: '1-8', plane: 1, step: 8, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '⚔️ 遭遇关 · 暗影精英伏击', type: 'encounter', duration: 23, baseGold: 8,
+    enemies: [
+      { sprite: 'en_05', name: '精英护卫舰', count: 5, hp: 560, dmg: 16, fireRate: 0.85, pattern: 'fan3', score: 210 },
+      { sprite: 'en_09', name: '轨道猎杀舰', count: 2, hp: 980, dmg: 20, fireRate: 0.92, pattern: 'ring', score: 380 },
+    ],
+    rewardItem: 'none', affix: '⚔️ 高回报悬赏遭遇，冲击高危赢战神进阶装！',
+  },
+  {
+    id: '1-9', plane: 1, step: 9, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '📦 决战补给 · 首领前哨军需', type: 'supply', isPreBoss: true, duration: 0, baseGold: 7,
+    enemies: [], rewardItem: 'none', affix: '📦 位面首领战前终极整备：战机+成品进阶装打包任选！',
+  },
+  {
+    id: '1-10', plane: 1, step: 10, planeName: '位面Ⅰ · 霓虹轨道都市', bg: 'bg_1',
+    name: '👑 位面首领 · 铁壁巡航母舰', type: 'boss', duration: 30, baseGold: 12,
+    boss: { sprite: 'en_09', name: '铁壁巡航母舰', hp: 2800, dmg: 19, fireRate: 1.15, patterns: ['fan5', 'ring', 'aimBurst'], score: 700 },
+    enemies: [
+      { sprite: 'en_01', name: '护航机', count: 5, hp: 280, dmg: 12, fireRate: 0.72, pattern: 'aim', score: 90 },
+    ],
+    rewardItem: 'adv', affix: '👑 位面Ⅰ决战：扇形齐射 + 环形光弹',
+  },
+
+  // ==================== PLANE 2: 暗物质黑洞带 (2-1 ~ 2-10) ====================
+  {
+    id: '2-1', plane: 2, step: 1, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '视界边缘交火', type: 'normal', duration: 19, baseGold: 8,
+    enemies: [
+      { sprite: 'en_05', name: '暗影护卫舰', count: 7, hp: 560, dmg: 16, fireRate: 0.85, pattern: 'fan3', score: 150 },
+      { sprite: 'en_08', name: '暗金撕裂舰', count: 3, hp: 920, dmg: 20, fireRate: 0.88, pattern: 'spiral', score: 260 },
+    ],
+    rewardItem: 'none', affix: '螺旋暗能弹幕',
+  },
+  {
+    id: '2-2', plane: 2, step: 2, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '🎁 奖励关 · 引力星矿潮汐', type: 'reward', duration: 17, baseGold: 13,
+    enemies: [
+      { sprite: 'en_05', name: '引力采矿船', count: 10, hp: 360, dmg: 6, fireRate: 0.35, pattern: 'aim', score: 140, lootPinata: true },
+      { sprite: 'en_08', name: '黑洞宝藏舰', count: 3, hp: 720, dmg: 7, fireRate: 0.4, pattern: 'ring', score: 300, lootPinata: true },
+    ],
+    rewardItem: 'base', affix: '🎁 奖励关：海量黄金星币与暴走能量球！',
+  },
+  {
+    id: '2-3', plane: 2, step: 3, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '暗物质风暴走廊', type: 'normal', duration: 20, baseGold: 8,
+    enemies: [
+      { sprite: 'en_05', name: '虚影拦截舰', count: 6, hp: 640, dmg: 18, fireRate: 0.88, pattern: 'fan3', score: 170 },
+      { sprite: 'en_08', name: '暗金撕裂舰', count: 4, hp: 1080, dmg: 21, fireRate: 0.92, pattern: 'fan5', score: 280 },
+    ],
+    rewardItem: 'base', affix: '密集交叉火网',
+  },
+  {
+    id: '2-4', plane: 2, step: 4, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '📦 打包补给 · 黑洞跃迁空投', type: 'supply', isPreBoss: false, duration: 0, baseGold: 8,
+    enemies: [], rewardItem: 'none', affix: '📦 中期强势提速：4费王牌与成品进阶装打包三选一！',
+  },
+  {
+    id: '2-5', plane: 2, step: 5, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '⚔️ 遭遇关 · 虚空赏金猎杀', type: 'encounter', duration: 23, baseGold: 9,
+    enemies: [
+      { sprite: 'en_08', name: '赏金撕裂舰', count: 5, hp: 1180, dmg: 22, fireRate: 0.95, pattern: 'fan5', score: 310 },
+      { sprite: 'en_09', name: '深空猎杀旗舰', count: 3, hp: 1650, dmg: 24, fireRate: 1.0, pattern: 'ring', score: 420 },
+    ],
+    rewardItem: 'none', affix: '⚔️ 自选三档遭遇挑战，高危必掉进阶神装！',
+  },
+  {
+    id: '2-6', plane: 2, step: 6, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '奇点中枢攻坚战', type: 'normal', duration: 21, baseGold: 9,
+    enemies: [
+      { sprite: 'en_08', name: '奇点卫士', count: 6, hp: 1220, dmg: 21, fireRate: 0.95, pattern: 'spiral', score: 310 },
+      { sprite: 'en_09', name: '奇点重巡', count: 3, hp: 1700, dmg: 23, fireRate: 0.98, pattern: 'ring', score: 410 },
+    ],
+    rewardItem: 'base', triggerStrategy: true, affix: '通关解锁【📊 第二轮投资策略三选一】！',
+  },
+  {
+    id: '2-7', plane: 2, step: 7, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '🎁 奖励关 · 黄金奇点商队', type: 'reward', duration: 18, baseGold: 15,
+    enemies: [
+      { sprite: 'en_05', name: '武装运宝船', count: 10, hp: 520, dmg: 7, fireRate: 0.36, pattern: 'aim', score: 170, lootPinata: true },
+      { sprite: 'en_09', name: '钻晶母船', count: 3, hp: 1100, dmg: 8, fireRate: 0.42, pattern: 'spiral', score: 380, lootPinata: true },
+    ],
+    rewardItem: 'base2', affix: '🎁 双倍装备 + 暴富星币福利关！',
+  },
+  {
+    id: '2-8', plane: 2, step: 8, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '⚔️ 遭遇关 · 暗金王牌舰队', type: 'encounter', duration: 24, baseGold: 10,
+    enemies: [
+      { sprite: 'en_08', name: '王牌暗金舰', count: 6, hp: 1450, dmg: 24, fireRate: 1.0, pattern: 'fan5', score: 360 },
+      { sprite: 'en_10', name: '暗金执行母舰', count: 2, hp: 2650, dmg: 26, fireRate: 1.05, pattern: 'ring', score: 580 },
+    ],
+    rewardItem: 'none', affix: '⚔️ 高阶悬赏遭遇战，检验编队成色！',
+  },
+  {
+    id: '2-9', plane: 2, step: 9, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '📦 决战补给 · 传奇战神空投', type: 'supply', isPreBoss: true, duration: 0, baseGold: 9,
+    enemies: [], rewardItem: 'none', affix: '📦 5费传奇战神 + 战神进阶装打包空投！',
+  },
+  {
+    id: '2-10', plane: 2, step: 10, planeName: '位面Ⅱ · 暗物质黑洞带', bg: 'bg_2',
+    name: '👑 位面首领 · 暗金撕裂霸主', type: 'boss', duration: 33, baseGold: 14,
+    boss: { sprite: 'en_08', name: '暗金撕裂霸主', hp: 7200, dmg: 25, fireRate: 1.35, patterns: ['spiral', 'laserSweep', 'fan5'], score: 1500 },
+    enemies: [
+      { sprite: 'en_05', name: '黑洞近卫', count: 6, hp: 720, dmg: 18, fireRate: 0.85, pattern: 'fan3', score: 180 },
+    ],
+    rewardItem: 'adv', affix: '👑 位面Ⅱ决战：双轨激光扫射 + 黄金螺旋弹',
+  },
+
+  // ==================== PLANE 3: 绯红摩根星域 (3-1 ~ 3-10) ====================
+  {
+    id: '3-1', plane: 3, step: 1, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '猩红前哨突围', type: 'normal', duration: 21, baseGold: 10,
+    enemies: [
+      { sprite: 'en_08', name: '猩红突击舰', count: 6, hp: 1550, dmg: 24, fireRate: 1.0, pattern: 'fan5', score: 340 },
+      { sprite: 'en_09', name: '猩红重巡舰', count: 4, hp: 2050, dmg: 26, fireRate: 1.05, pattern: 'ring', score: 440 },
+    ],
+    rewardItem: 'base', affix: '猩红高密度矩阵',
+  },
+  {
+    id: '3-2', plane: 3, step: 2, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '🎁 奖励关 · 摩根皇家财库', type: 'reward', duration: 18, baseGold: 18,
+    enemies: [
+      { sprite: 'en_08', name: '皇家金矿船', count: 10, hp: 850, dmg: 8, fireRate: 0.4, pattern: 'aim', score: 240, lootPinata: true },
+      { sprite: 'en_10', name: '星海财宝方舟', count: 2, hp: 1950, dmg: 10, fireRate: 0.45, pattern: 'ring', score: 520, lootPinata: true },
+    ],
+    rewardItem: 'adv', affix: '🎁 终局福利关：必掉成品进阶神装 + 巨额星币雨！',
+  },
+  {
+    id: '3-3', plane: 3, step: 3, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '血月航道血战', type: 'normal', duration: 22, baseGold: 10,
+    enemies: [
+      { sprite: 'en_09', name: '血月禁卫舰', count: 6, hp: 2250, dmg: 27, fireRate: 1.08, pattern: 'spiral', score: 460 },
+      { sprite: 'en_10', name: '虚空巡洋舰', count: 2, hp: 3600, dmg: 29, fireRate: 1.12, pattern: 'fan5', score: 720 },
+    ],
+    rewardItem: 'base', affix: '螺旋弹幕 + 重巡压制',
+  },
+  {
+    id: '3-4', plane: 3, step: 4, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '📦 打包补给 · 战神军团空投', type: 'supply', isPreBoss: false, duration: 0, baseGold: 10,
+    enemies: [], rewardItem: 'none', affix: '📦 5费战神 + 战神进阶装终局大礼包三选一！',
+  },
+  {
+    id: '3-5', plane: 3, step: 5, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '⚔️ 遭遇关 · 摩根近卫悬赏', type: 'encounter', duration: 24, baseGold: 11,
+    enemies: [
+      { sprite: 'en_09', name: '近卫猎杀舰', count: 6, hp: 2500, dmg: 28, fireRate: 1.12, pattern: 'ring', score: 500 },
+      { sprite: 'en_10', name: '虚空审判舰', count: 3, hp: 3900, dmg: 30, fireRate: 1.15, pattern: 'spiral', score: 780 },
+    ],
+    rewardItem: 'none', affix: '⚔️ 高危终局遭遇战：高风险高回报冲击满星战神！',
+  },
+  {
+    id: '3-6', plane: 3, step: 6, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '暗黑意识体前哨', type: 'normal', duration: 22, baseGold: 11,
+    enemies: [
+      { sprite: 'en_09', name: '意识体分舰', count: 7, hp: 2650, dmg: 28, fireRate: 1.12, pattern: 'fan5', score: 520 },
+      { sprite: 'en_10', name: '意识体主力舰', count: 3, hp: 4100, dmg: 31, fireRate: 1.16, pattern: 'ring', score: 820 },
+    ],
+    rewardItem: 'adv', triggerStrategy: true, affix: '通关解锁【📊 终极第三轮投资策略三选一】！',
+  },
+  {
+    id: '3-7', plane: 3, step: 7, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '🎁 奖励关 · 璀璨星钻宝库', type: 'reward', duration: 18, baseGold: 20,
+    enemies: [
+      { sprite: 'en_09', name: '星钻运输舰', count: 10, hp: 1100, dmg: 9, fireRate: 0.42, pattern: 'aim', score: 300, lootPinata: true },
+      { sprite: 'en_10', name: '造物主金库舰', count: 3, hp: 2400, dmg: 11, fireRate: 0.45, pattern: 'spiral', score: 660, lootPinata: true },
+    ],
+    rewardItem: 'adv', affix: '🎁 最终暴富冲刺：狂爆星币与顶级神装！',
+  },
+  {
+    id: '3-8', plane: 3, step: 8, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '⚔️ 遭遇关 · 终焉深渊试炼', type: 'encounter', duration: 25, baseGold: 12,
+    enemies: [
+      { sprite: 'en_09', name: '深渊毁灭舰', count: 7, hp: 2950, dmg: 30, fireRate: 1.16, pattern: 'spiral', score: 560 },
+      { sprite: 'en_10', name: '深渊统治舰', count: 3, hp: 4600, dmg: 32, fireRate: 1.2, pattern: 'fan5', score: 900 },
+    ],
+    rewardItem: 'none', affix: '⚔️ 终极BOSS前最后一次豪赌悬赏遭遇！',
+  },
+  {
+    id: '3-9', plane: 3, step: 9, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '📦 终极补给 · 造物主军火库', type: 'supply', isPreBoss: true, duration: 0, baseGold: 12,
+    enemies: [], rewardItem: 'none', affix: '📦 双5费战神 / 双神装 / 24星币终极打包三选一！',
+  },
+  {
+    id: '3-10', plane: 3, step: 10, planeName: '位面Ⅲ · 绯红摩根星域', bg: 'bg_3',
+    name: '👑 终极首领 · 摩根虚空主宰', type: 'boss', duration: 40, baseGold: 20,
+    boss: { sprite: 'en_10', name: '摩根虚空主宰', hp: 18500, dmg: 32, fireRate: 1.6, patterns: ['spiral', 'laserSweep', 'ring', 'aimBurst'], score: 3500 },
+    enemies: [
+      { sprite: 'en_08', name: '虚空侍从', count: 6, hp: 1650, dmg: 24, fireRate: 0.95, pattern: 'fan3', score: 340 },
+    ],
+    rewardItem: 'none', affix: '👑 终极决战：二阶段狂暴 · 虚空激光 + 花瓣弹幕',
+  },
+];
+
+// 20 Achievements (full max capacity synchronized with Qingzhou platform push JSON)
+const ACHIEVEMENTS_DEF = [
+  { key: 'first_sortie', title: '星海启航', description: '完成首场雷霆货币空战并取得胜利', tier: 'bronze', icon: 'rocket' },
+  { key: 'first_clear', title: '位面征服者', description: '首次通关全部三大星海位面（30关）并击败摩根虚空主宰', tier: 'silver', icon: 'trophy' },
+  { key: 'three_star_ace', title: '三星王牌', description: '通过三合一将任意战机合成至 3★ 满星形态', tier: 'silver', icon: 'star' },
+  { key: 'mars_awakening', title: '战神降临', description: '招募并上阵 5 费传奇「雷霆战神」机体', tier: 'gold', icon: 'crown' },
+  { key: 'mars_three_star', title: '神格满星', description: '将任意 5 费传奇战神合成至 3★ 终极神格', tier: 'platinum', icon: 'sparkles' },
+  { key: 'gear_synthesis', title: '军工大师', description: '将 2 件简易模组合成 1 件战神进阶装备', tier: 'bronze', icon: 'zap' },
+  { key: 'gear_collector_3', title: '满配神装王牌', description: '为同一架战机穿戴满 3 件战神进阶装备', tier: 'silver', icon: 'shield' },
+  { key: 'instant_star_buy', title: '一键追星大师', description: '在商店触发一次点击直接买齐多张卡完成升星', tier: 'bronze', icon: 'sparkles' },
+  { key: 'supply_collector', title: '星海空投大亨', description: '单局内在补给站累计领取 3 次以上战机装备打包补给', tier: 'bronze', icon: 'compass' },
+  { key: 'interest_tycoon', title: '星际复利大亨', description: '单回合持有 50 星币以上吃满高额利息', tier: 'silver', icon: 'gem' },
+  { key: 'win_streak_5', title: '势不可挡', description: '单局内达成 5 连胜记录', tier: 'silver', icon: 'flame' },
+  { key: 'perfect_victory', title: '无伤指挥官', description: '保持 100 满指挥官生命值通关全部 30 关', tier: 'gold', icon: 'shield' },
+  { key: 'overdrive_storm', title: '超级暴走', description: '在空战中激活全队「超级暴走」状态', tier: 'bronze', icon: 'zap' },
+  { key: 'synergy_master', title: '银河联军', description: '同时激活 4 个及以上不同星域/职能羁绊', tier: 'gold', icon: 'award' },
+  { key: 'full_ten_squad', title: '十舰满编舰队', description: '同时上阵满编 10 架战机（4前台 + 6后台）出击', tier: 'silver', icon: 'rocket' },
+  { key: 'high_risk_encounter', title: '高危赏金猎人', description: '在遭遇关卡选择「高危极限」难度并成功击溃敌舰', tier: 'gold', icon: 'flame' },
+  { key: 'plane_three_arrival', title: '跃迁绯红深空', description: '击溃前两大位面首领，成功跃迁进入位面Ⅲ·绯红摩根星域', tier: 'gold', icon: 'target' },
+  { key: 'rank_purple_gold', title: '紫金分水岭', description: '职级晋升至 A5 紫金及以上', tier: 'gold', icon: 'medal' },
+  { key: 'rank_emperor', title: '资本帝王', description: '职级晋升至 A7 资本帝王及以上', tier: 'platinum', icon: 'crown' },
+  { key: 'rank_creator', title: '财富造物主', description: '登顶最高职级 A8 财富造物主！', tier: 'platinum', icon: 'trophy' },
+];
