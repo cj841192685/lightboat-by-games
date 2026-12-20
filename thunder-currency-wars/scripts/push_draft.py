@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import urllib.request
@@ -5,6 +6,7 @@ import urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HTML_PATH = os.path.join(ROOT, "game.html")
+BANNER_PATH = os.path.join(ROOT, "assets/banner.svg")
 PUSH_URL = "https://lightboat.feishuapp.com/app/app_17m36kt3srm/openapi/games/push"
 
 AUTH_TOKEN = os.environ.get("QINGZHOU_AUTH_TOKEN", "")
@@ -19,6 +21,10 @@ HEADERS = {
 }
 
 html = open(HTML_PATH, "r", encoding="utf-8").read()
+banner_url = None
+if os.path.exists(BANNER_PATH):
+    banner_svg = open(BANNER_PATH, "rb").read()
+    banner_url = "data:image/svg+xml;base64," + base64.b64encode(banner_svg).decode("ascii")
 
 tag_groups = [
     {"dimensionKey": "genre", "dimensionLabel": "核心品类", "tags": ["策略自走棋", "弹幕射击", "融合策略"]},
@@ -85,6 +91,8 @@ payload = {
     "tagGroups": tag_groups,
     "achievements": achievements,
 }
+if banner_url:
+    payload["bannerUrl"] = banner_url
 
 req = urllib.request.Request(
     PUSH_URL,
