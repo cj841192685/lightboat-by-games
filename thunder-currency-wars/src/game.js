@@ -145,6 +145,12 @@ class ThunderCurrencyWars {
     return this.front.filter(Boolean).length + this.back.filter(Boolean).length;
   }
 
+  isDefIdDeployed(defId, ignoreUid = null) {
+    return [...this.front, ...this.back].some(
+      (u) => u && u.defId === defId && u.uid !== ignoreUid
+    );
+  }
+
   getMaxDeploy() {
     return LEVEL_CAP[this.level] || 10;
   }
@@ -310,7 +316,9 @@ class ThunderCurrencyWars {
     const starPlan = this.getShopInstantStarUpInfo(def.id);
     if (starPlan && starPlan.affordable) {
       const emptyBenchIdx = this.bench.findIndex((x) => !x);
-      const canAutoDeploy = this.getDeployedCount() < this.getMaxDeploy() && this.findEmptyPreferredSlot(def) !== null;
+      const canAutoDeploy = !this.isDefIdDeployed(def.id)
+        && this.getDeployedCount() < this.getMaxDeploy()
+        && this.findEmptyPreferredSlot(def) !== null;
       if (!starPlan.hasExisting && emptyBenchIdx === -1 && !canAutoDeploy) {
         this.toast('备战席已满', '请先上阵或出售多余战机再一键升星');
         return;
@@ -362,7 +370,9 @@ class ThunderCurrencyWars {
     // Standard single-copy purchase
     const sameStar1 = this.getAllUnitsWithLoc().filter((x) => x.unit.defId === def.id && x.unit.stars === 1);
     const emptyBenchIdx = this.bench.findIndex((x) => !x);
-    const canAutoDeploy = this.getDeployedCount() < this.getMaxDeploy() && this.findEmptyPreferredSlot(def) !== null;
+    const canAutoDeploy = !this.isDefIdDeployed(def.id)
+      && this.getDeployedCount() < this.getMaxDeploy()
+      && this.findEmptyPreferredSlot(def) !== null;
 
     if (emptyBenchIdx === -1 && !canAutoDeploy && sameStar1.length < 2) {
       this.toast('备战席已满', '请先上阵或出售多余战机再招募');
@@ -564,6 +574,26 @@ class ThunderCurrencyWars {
       return;
     }
 
+    // Strict Unique-Deployment Invariant: at most 1 copy of each fighter across front + back combined!
+    const srcIsBoard = src.zone === 'front' || src.zone === 'back';
+    const dstIsBoard = zone === 'front' || zone === 'back';
+    if (!srcIsBoard && dstIsBoard) {
+      const ignoreUid = unit ? unit.uid : null;
+      if (this.isDefIdDeployed(srcUnit.defId, ignoreUid)) {
+        this.toast('⚠️ 同名战机限上阵 1 架', `场上已部署【${UNIT_MAP[srcUnit.defId].name}】，前台与后台合计同种战机仅可上阵 1 架！`);
+        this.selectedSlot = null;
+        this.renderAll();
+        return;
+      }
+    } else if (srcIsBoard && !dstIsBoard && unit) {
+      if (this.isDefIdDeployed(unit.defId, srcUnit.uid)) {
+        this.toast('⚠️ 同名战机限上阵 1 架', `场上已部署【${UNIT_MAP[unit.defId].name}】，前台与后台合计同种战机仅可上阵 1 架！`);
+        this.selectedSlot = null;
+        this.renderAll();
+        return;
+      }
+    }
+
     this.setSlot(zone, idx, srcUnit);
     this.setSlot(src.zone, src.idx, unit || null);
     this.selectedSlot = null;
@@ -672,12 +702,14 @@ class ThunderCurrencyWars {
 
     const cap = this.getMaxDeploy();
     let deployed = 0;
+    const deployedDefIds = new Set();
     const leftover = [];
 
     // Ensure at least 1 frontline unit!
     const frontFirst = all.find((u) => UNIT_MAP[u.defId].prefRow === 'front') || all[0];
     if (frontFirst) {
       this.front[1] = frontFirst;
+      deployedDefIds.add(frontFirst.defId);
       deployed++;
     }
 
@@ -685,10 +717,11 @@ class ThunderCurrencyWars {
       if (u === frontFirst) {
         continue;
       }
-      if (deployed < cap) {
+      if (deployed < cap && !deployedDefIds.has(u.defId)) {
         const target = this.findEmptyPreferredSlot(UNIT_MAP[u.defId]);
         if (target) {
           this.setSlot(target.zone, target.idx, u);
+          deployedDefIds.add(u.defId);
           deployed++;
           continue;
         }
@@ -772,7 +805,9 @@ class ThunderCurrencyWars {
     const unit = this.createUnit(defId, 1);
     const sameStar1 = this.getAllUnitsWithLoc().filter((x) => x.unit.defId === defId && x.unit.stars === 1);
     const emptyBench = this.bench.findIndex((x) => !x);
-    const pref = this.getDeployedCount() < this.getMaxDeploy() ? this.findEmptyPreferredSlot(def) : null;
+    const pref = (!this.isDefIdDeployed(defId) && this.getDeployedCount() < this.getMaxDeploy())
+      ? this.findEmptyPreferredSlot(def)
+      : null;
 
     if (pref && sameStar1.length < 2) {
       this.setSlot(pref.zone, pref.idx, unit);
@@ -1448,7 +1483,18 @@ class ThunderCurrencyWars {
       arr.forEach((unit, idx) => {
         const slot = document.createElement('div');
         const isSel = this.selectedSlot && this.selectedSlot.zone === zone && this.selectedSlot.idx === idx;
-        const isHint = (this.selectedSlot && !unit) || (this.selectedItemIdx !== null && unit);
+        let canPlaceHere = false;
+        if (this.selectedSlot && !unit) {
+          const selUnit = this.getSlot(this.selectedSlot.zone, this.selectedSlot.idx);
+          const dstIsBoard = zone === 'front' || zone === 'back';
+          const srcIsBench = this.selectedSlot.zone === 'bench';
+          if (selUnit && srcIsBench && dstIsBoard) {
+            canPlaceHere = !this.isDefIdDeployed(selUnit.defId) && this.getDeployedCount() < this.getMaxDeploy();
+          } else {
+            canPlaceHere = true;
+          }
+        }
+        const isHint = canPlaceHere || (this.selectedItemIdx !== null && unit);
         let cls = 'unit-slot';
         if (unit) {
           const def = UNIT_MAP[unit.defId];
@@ -1497,15 +1543,21 @@ class ThunderCurrencyWars {
 
         slot.onclick = () => this.handleSlotClick(zone, idx);
         slot.ondblclick = () => {
-          if (zone === 'bench' && unit && this.getDeployedCount() < this.getMaxDeploy()) {
-            const target = this.findEmptyPreferredSlot(UNIT_MAP[unit.defId]);
-            if (target) {
-              this.setSlot(target.zone, target.idx, unit);
-              this.bench[idx] = null;
-              this.selectedSlot = null;
-              SFX.buy();
-              this.checkSynergyAchievements();
-              this.renderAll();
+          if (zone === 'bench' && unit) {
+            if (this.isDefIdDeployed(unit.defId)) {
+              this.toast('⚠️ 同名战机限上阵 1 架', `场上已部署【${UNIT_MAP[unit.defId].name}】，前台与后台合计仅可上阵 1 架！`);
+              return;
+            }
+            if (this.getDeployedCount() < this.getMaxDeploy()) {
+              const target = this.findEmptyPreferredSlot(UNIT_MAP[unit.defId]);
+              if (target) {
+                this.setSlot(target.zone, target.idx, unit);
+                this.bench[idx] = null;
+                this.selectedSlot = null;
+                SFX.buy();
+                this.checkSynergyAchievements();
+                this.renderAll();
+              }
             }
           }
         };

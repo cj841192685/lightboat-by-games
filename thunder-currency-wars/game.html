@@ -1527,7 +1527,7 @@ button:disabled {
       <button class="btn-ghost" data-close="helpModal">关闭</button>
     </div>
     <div class="modal-body" style="font-size:12.5px;line-height:1.65;color:#d6dcf5">
-      <p><b>1. 满编 10 舰 + 9 格备战：</b>Lv.1~Lv.10 最多部署 4 前台 + 6 后台，备战区 9 格。商店若够升星点击任意一张自动买齐升星；合成 3★ 后自动剔除刷新卡池！</p>
+      <p><b>1. 满编 10 舰 + 9 格备战 + 同名唯一上阵：</b>Lv.1~Lv.10 最多部署 4 前台 + 6 后台（<b>前台与后台合计每种战机仅可上阵 1 架</b>），备战区 9 格。商店若够升星点击任意一张自动买齐升星；合成 3★ 后自动剔除刷新卡池！</p>
       <p style="margin-top:8px"><b>2. 两行推荐装备 & 一键合成：</b>点选战机后右侧按<b>「攻略推荐 ＞ 战机推荐 ＞ 次选推荐」</b>分两行展示神装，散件齐备点<b>「⚡合成」</b>：上阵中直接穿戴，未上阵直接入库！</p>
       <p style="margin-top:8px"><b>3. 三大位面 30 关 & 多管血首领：</b>每阶段 10 关（含奖励爆币关、打包补给、三档遭遇战、跃迁过场动画），三阶段首领分别拥有 1/2/3 管分层血条！</p>
       <p style="margin-top:8px"><b>4. 9:16 竖版弹幕激战：</b>战斗画面锁定经典 9:16 竖版航道，支持智能领航与随时鼠标/触控/WASD 走位；快捷键 <code>Space</code>出击 / <code>D</code>刷新 / <code>F</code>经验 / <code>B</code>清屏爆弹。</p>
@@ -4867,6 +4867,12 @@ class ThunderCurrencyWars {
     return this.front.filter(Boolean).length + this.back.filter(Boolean).length;
   }
 
+  isDefIdDeployed(defId, ignoreUid = null) {
+    return [...this.front, ...this.back].some(
+      (u) => u && u.defId === defId && u.uid !== ignoreUid
+    );
+  }
+
   getMaxDeploy() {
     return LEVEL_CAP[this.level] || 10;
   }
@@ -5032,7 +5038,9 @@ class ThunderCurrencyWars {
     const starPlan = this.getShopInstantStarUpInfo(def.id);
     if (starPlan && starPlan.affordable) {
       const emptyBenchIdx = this.bench.findIndex((x) => !x);
-      const canAutoDeploy = this.getDeployedCount() < this.getMaxDeploy() && this.findEmptyPreferredSlot(def) !== null;
+      const canAutoDeploy = !this.isDefIdDeployed(def.id)
+        && this.getDeployedCount() < this.getMaxDeploy()
+        && this.findEmptyPreferredSlot(def) !== null;
       if (!starPlan.hasExisting && emptyBenchIdx === -1 && !canAutoDeploy) {
         this.toast('备战席已满', '请先上阵或出售多余战机再一键升星');
         return;
@@ -5084,7 +5092,9 @@ class ThunderCurrencyWars {
     // Standard single-copy purchase
     const sameStar1 = this.getAllUnitsWithLoc().filter((x) => x.unit.defId === def.id && x.unit.stars === 1);
     const emptyBenchIdx = this.bench.findIndex((x) => !x);
-    const canAutoDeploy = this.getDeployedCount() < this.getMaxDeploy() && this.findEmptyPreferredSlot(def) !== null;
+    const canAutoDeploy = !this.isDefIdDeployed(def.id)
+      && this.getDeployedCount() < this.getMaxDeploy()
+      && this.findEmptyPreferredSlot(def) !== null;
 
     if (emptyBenchIdx === -1 && !canAutoDeploy && sameStar1.length < 2) {
       this.toast('备战席已满', '请先上阵或出售多余战机再招募');
@@ -5286,6 +5296,26 @@ class ThunderCurrencyWars {
       return;
     }
 
+    // Strict Unique-Deployment Invariant: at most 1 copy of each fighter across front + back combined!
+    const srcIsBoard = src.zone === 'front' || src.zone === 'back';
+    const dstIsBoard = zone === 'front' || zone === 'back';
+    if (!srcIsBoard && dstIsBoard) {
+      const ignoreUid = unit ? unit.uid : null;
+      if (this.isDefIdDeployed(srcUnit.defId, ignoreUid)) {
+        this.toast('⚠️ 同名战机限上阵 1 架', `场上已部署【${UNIT_MAP[srcUnit.defId].name}】，前台与后台合计同种战机仅可上阵 1 架！`);
+        this.selectedSlot = null;
+        this.renderAll();
+        return;
+      }
+    } else if (srcIsBoard && !dstIsBoard && unit) {
+      if (this.isDefIdDeployed(unit.defId, srcUnit.uid)) {
+        this.toast('⚠️ 同名战机限上阵 1 架', `场上已部署【${UNIT_MAP[unit.defId].name}】，前台与后台合计同种战机仅可上阵 1 架！`);
+        this.selectedSlot = null;
+        this.renderAll();
+        return;
+      }
+    }
+
     this.setSlot(zone, idx, srcUnit);
     this.setSlot(src.zone, src.idx, unit || null);
     this.selectedSlot = null;
@@ -5394,12 +5424,14 @@ class ThunderCurrencyWars {
 
     const cap = this.getMaxDeploy();
     let deployed = 0;
+    const deployedDefIds = new Set();
     const leftover = [];
 
     // Ensure at least 1 frontline unit!
     const frontFirst = all.find((u) => UNIT_MAP[u.defId].prefRow === 'front') || all[0];
     if (frontFirst) {
       this.front[1] = frontFirst;
+      deployedDefIds.add(frontFirst.defId);
       deployed++;
     }
 
@@ -5407,10 +5439,11 @@ class ThunderCurrencyWars {
       if (u === frontFirst) {
         continue;
       }
-      if (deployed < cap) {
+      if (deployed < cap && !deployedDefIds.has(u.defId)) {
         const target = this.findEmptyPreferredSlot(UNIT_MAP[u.defId]);
         if (target) {
           this.setSlot(target.zone, target.idx, u);
+          deployedDefIds.add(u.defId);
           deployed++;
           continue;
         }
@@ -5494,7 +5527,9 @@ class ThunderCurrencyWars {
     const unit = this.createUnit(defId, 1);
     const sameStar1 = this.getAllUnitsWithLoc().filter((x) => x.unit.defId === defId && x.unit.stars === 1);
     const emptyBench = this.bench.findIndex((x) => !x);
-    const pref = this.getDeployedCount() < this.getMaxDeploy() ? this.findEmptyPreferredSlot(def) : null;
+    const pref = (!this.isDefIdDeployed(defId) && this.getDeployedCount() < this.getMaxDeploy())
+      ? this.findEmptyPreferredSlot(def)
+      : null;
 
     if (pref && sameStar1.length < 2) {
       this.setSlot(pref.zone, pref.idx, unit);
@@ -6170,7 +6205,18 @@ class ThunderCurrencyWars {
       arr.forEach((unit, idx) => {
         const slot = document.createElement('div');
         const isSel = this.selectedSlot && this.selectedSlot.zone === zone && this.selectedSlot.idx === idx;
-        const isHint = (this.selectedSlot && !unit) || (this.selectedItemIdx !== null && unit);
+        let canPlaceHere = false;
+        if (this.selectedSlot && !unit) {
+          const selUnit = this.getSlot(this.selectedSlot.zone, this.selectedSlot.idx);
+          const dstIsBoard = zone === 'front' || zone === 'back';
+          const srcIsBench = this.selectedSlot.zone === 'bench';
+          if (selUnit && srcIsBench && dstIsBoard) {
+            canPlaceHere = !this.isDefIdDeployed(selUnit.defId) && this.getDeployedCount() < this.getMaxDeploy();
+          } else {
+            canPlaceHere = true;
+          }
+        }
+        const isHint = canPlaceHere || (this.selectedItemIdx !== null && unit);
         let cls = 'unit-slot';
         if (unit) {
           const def = UNIT_MAP[unit.defId];
@@ -6219,15 +6265,21 @@ class ThunderCurrencyWars {
 
         slot.onclick = () => this.handleSlotClick(zone, idx);
         slot.ondblclick = () => {
-          if (zone === 'bench' && unit && this.getDeployedCount() < this.getMaxDeploy()) {
-            const target = this.findEmptyPreferredSlot(UNIT_MAP[unit.defId]);
-            if (target) {
-              this.setSlot(target.zone, target.idx, unit);
-              this.bench[idx] = null;
-              this.selectedSlot = null;
-              SFX.buy();
-              this.checkSynergyAchievements();
-              this.renderAll();
+          if (zone === 'bench' && unit) {
+            if (this.isDefIdDeployed(unit.defId)) {
+              this.toast('⚠️ 同名战机限上阵 1 架', `场上已部署【${UNIT_MAP[unit.defId].name}】，前台与后台合计仅可上阵 1 架！`);
+              return;
+            }
+            if (this.getDeployedCount() < this.getMaxDeploy()) {
+              const target = this.findEmptyPreferredSlot(UNIT_MAP[unit.defId]);
+              if (target) {
+                this.setSlot(target.zone, target.idx, unit);
+                this.bench[idx] = null;
+                this.selectedSlot = null;
+                SFX.buy();
+                this.checkSynergyAchievements();
+                this.renderAll();
+              }
             }
           }
         };
