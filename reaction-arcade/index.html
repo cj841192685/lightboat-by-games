@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>瞬影反应 · 街机反应力训练</title>
+    <style>
+        :root {
+            --bg: #11131c;
+            --card: #1a1d29;
+            --card-dark: #141723;
+            --primary: #b7a7ff;
+            --primary-soft: rgba(183, 167, 255, 0.16);
+            --gold: #ffe08a;
+            --gold-soft: rgba(255, 224, 138, 0.16);
+            --text: #f4f5fb;
+            --muted: #8e96b3;
+            --red-border: #ff4d6d;
+            --green-border: #5dffbe;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .viewport {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(8px, 2vmin, 20px);
+            background:
+                radial-gradient(circle at 18% 12%, rgba(183, 167, 255, 0.12), transparent 45%),
+                radial-gradient(circle at 84% 88%, rgba(255, 224, 138, 0.08), transparent 42%),
+                var(--bg);
+        }
+
+        .viewport::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(183, 167, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(183, 167, 255, 0.035) 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+
+        .cabinet {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 720px;
+            height: 100%;
+            max-height: 620px;
+            min-height: 0;
+            background: var(--card);
+            border: 1px solid rgba(183, 167, 255, 0.24);
+            border-radius: clamp(14px, 2.5vmin, 22px);
+            box-shadow:
+                0 22px 54px rgba(0, 0, 0, 0.6),
+                inset 0 1px 0 rgba(183, 167, 255, 0.2);
+            padding: clamp(10px, 2.2vmin, 20px);
+            display: flex;
+            flex-direction: column;
+            gap: clamp(8px, 1.8vmin, 14px);
+            overflow: hidden;
+        }
+
+        .hud {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .brand-lamp {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: var(--gold);
+            box-shadow: 0 0 10px rgba(255, 224, 138, 0.85);
+        }
+
+        .brand-title {
+            font-size: clamp(14px, 2.4vmin, 18px);
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            color: var(--text);
+            white-space: nowrap;
+        }
+
+        .brand-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            color: var(--primary);
+            background: var(--primary-soft);
+            border: 1px solid rgba(183, 167, 255, 0.3);
+            padding: 2px 7px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .hud-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .hud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--card-dark);
+            border: 1px solid rgba(183, 167, 255, 0.18);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: clamp(11px, 1.8vmin, 13px);
+            white-space: nowrap;
+        }
+
+        .hud-pill-label {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .hud-pill-val {
+            font-family: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--primary);
+        }
+
+        .hud-pill-val.is-gold {
+            color: var(--gold);
+        }
+
+        .sound-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 1px solid rgba(183, 167, 255, 0.25);
+            background: var(--card-dark);
+            color: var(--primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .sound-btn:hover {
+            border-color: var(--primary);
+            background: var(--primary-soft);
+        }
+
+        .sound-btn.is-muted {
+            color: var(--muted);
+            border-color: rgba(142, 150, 179, 0.25);
+        }
+
+        .stage {
+            position: relative;
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            border-radius: clamp(12px, 2vmin, 18px);
+            padding: clamp(12px, 3vmin, 28px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            overflow: hidden;
+            cursor: pointer;
+            outline: none;
+            transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .stage::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(255, 255, 255, 0.025) 0px,
+                rgba(255, 255, 255, 0.025) 1px,
+                transparent 1px,
+                transparent 4px
+            );
+        }
+
+        .stage.is-idle {
+            background: radial-gradient(circle at 50% 38%, #821b31 0%, #440e1d 70%, #260a14 100%);
+            border: 1.5px solid rgba(255, 77, 109, 0.68);
+            box-shadow:
+                inset 0 0 42px rgba(255, 77, 109, 0.18),
+                0 10px 30px rgba(0, 0, 0, 0.35);
+        }
+
+        .stage.is-waiting {
+            background: radial-gradient(circle at 50% 40%, #c01e3c 0%, #741125 68%, #470a18 100%);
+            border: 2px solid var(--red-border);
+            box-shadow:
+                inset 0 0 64px rgba(255, 77, 109, 0.28),
+                0 0 28px rgba(255, 77, 109, 0.26);
+        }
+
+        .stage.is-ready {
+            transition: none !important;
+            background: radial-gradient(circle at 50% 42%, #19cc89 0%, #0a9160 66%, #065d3f 100%);
+            border: 2px solid var(--green-border);
+            box-shadow:
+                inset 0 0 70px rgba(93, 255, 190, 0.32),
+                0 0 34px rgba(25, 204, 137, 0.42);
+        }
+
+        .stage.is-early {
+            background: radial-gradient(circle at 50% 38%, #3a2b1c 0%, #221b1a 74%, #181620 100%);
+            border: 2px solid var(--gold);
+            box-shadow:
+                inset 0 0 48px rgba(255, 224, 138, 0.16),
+                0 0 24px rgba(255, 224, 138, 0.18);
+        }
+
+        .stage.is-result {
+            background: radial-gradient(circle at 50% 34%, #2b264e 0%, #1d1f33 74%, #161826 100%);
+            border: 1.5px solid rgba(183, 167, 255, 0.56);
+            box-shadow: inset 0 0 46px rgba(183, 167, 255, 0.14);
+        }
+
+        .stage.is-summary {
+            cursor: default;
+            background: radial-gradient(circle at 50% 24%, #2d2652 0%, #1c1f30 74%, #161824 100%);
+            border: 1.5px solid rgba(255, 224, 138, 0.58);
+            box-shadow:
+                inset 0 0 54px rgba(183, 167, 255, 0.14),
+                0 0 24px rgba(255, 224, 138, 0.12);
+        }
+
+        .stage-content {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            max-width: 520px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(8px, 2vmin, 16px);
+        }
+
+        .beacon {
+            position: relative;
+            width: clamp(54px, 12vmin, 84px);
+            height: clamp(54px, 12vmin, 84px);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+            font-weight: 800;
+            font-size: clamp(22px, 4.6vmin, 34px);
+            flex-shrink: 0;
+        }
+
+        .beacon--red {
+            background: radial-gradient(circle at 35% 32%, #ff8fa3, #ff335c 58%, #990f2b 100%);
+            border: 2px solid rgba(255, 200, 210, 0.72);
+            box-shadow: 0 0 28px rgba(255, 77, 109, 0.72);
+            color: #fff;
+        }
+
+        .beacon--red::before {
+            content: "";
+            position: absolute;
+            inset: -10px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 120, 145, 0.52);
+            animation: pulseRed 1.5s ease-out infinite;
+        }
+
+        .beacon--green {
+            background: radial-gradient(circle at 35% 32%, #d8ffef, #29f0a7 55%, #0a8d5e 100%);
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 38px rgba(93, 255, 190, 0.95);
+            color: #053d29;
+        }
+
+        .beacon--green::before {
+            content: "";
+            position: absolute;
+            inset: -6px;
+            border-radius: 50%;
+            border: 3px solid rgba(216, 255, 239, 0.85);
+            animation: burstGreen 0.45s ease-out forwards;
+        }
+
+        .beacon--early {
+            background: radial-gradient(circle at 35% 32%, #fff3c4, #ffe08a 60%, #b88a28 100%);
+            border: 2px solid #fff5d6;
+            box-shadow: 0 0 26px rgba(255, 224, 138, 0.65);
+            color: #241908;
+        }
+
+        @keyframes pulseRed {
+            0% {
+                transform: scale(0.92);
+                opacity: 0.85;
+            }
+            100% {
+                transform: scale(1.38);
+                opacity: 0;
+            }
+        }
+
+        @keyframes burstGreen {
+            0% {
+                transform: scale(0.9);
+                opacity: 0.95;
+            }
+            100% {
+                transform: scale(1.9);
+                opacity: 0;
+            }
+        }
+
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: clamp(11px, 1.8vmin, 13px);
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            background: rgba(17, 19, 28, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .status-chip.is-primary {
+            color: var(--primary);
+            border-color: rgba(183, 167, 255, 0.48);
+            background: rgba(183, 167, 255, 0.14);
+        }
+
+        .status-chip.is-gold {
+            color: var(--gold);
+            border-color: rgba(255, 224, 138, 0.55);
+            background: rgba(255, 224, 138, 0.14);
+        }
+
+        .headline {
+            font-size: clamp(22px, 5vmin, 38px);
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            line-height: 1.15;
+            color: #ffffff;
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+        }
+
+        .headline.is-gold {
+            color: var(--gold);
+        }
+
+        .subtext {
+            font-size: clamp(12px, 2.1vmin, 15px);
+            line-height: 1.5;
+            color: rgba(244, 245, 251, 0.86);
+            max-width: 420px;
+        }
+
+        .big-ms {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 6px;
+            font-family: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }
+
+        .big-ms-num {
+            font-size: clamp(44px, 10vmin, 76px);
+            font-weight: 900;
+            color: var(--gold);
+            text-shadow: 0 0 28px rgba(255, 224, 138, 0.42);
+        }
+
+        .big-ms-unit {
+            font-size: clamp(18px, 3.2vmin, 26px);
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .cta-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: clamp(9px, 1.8vmin, 12px) clamp(20px, 4vmin, 30px);
+            border-radius: 999px;
+            border: 1px solid rgba(255, 224, 138, 0.72);
+            background: linear-gradient(135deg, rgba(183, 167, 255, 0.3), rgba(255, 224, 138, 0.22));
+            color: var(--gold);
+            font-size: clamp(13px, 2.2vmin, 15px);
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
+        }
+
+        .arcade-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: clamp(9px, 1.8vmin, 13px) clamp(22px, 4.5vmin, 36px);
+            border-radius: 999px;
+            border: 1.5px solid var(--gold);
+            background: linear-gradient(135deg, #b7a7ff 0%, #8f7bf5 100%);
+            color: #11131c;
+            font-size: clamp(13px, 2.2vmin, 16px);
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(183, 167, 255, 0.36);
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+        }
+
+        .arcade-btn:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.06);
+            box-shadow: 0 10px 28px rgba(183, 167, 255, 0.48);
+        }
+
+        .arcade-btn:active {
+            transform: translateY(1px);
+        }
+
+        .summary-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .rank-badge {
+            font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+            font-size: clamp(14px, 2.6vmin, 18px);
+            font-weight: 900;
+            color: #11131c;
+            background: linear-gradient(135deg, var(--gold), #ffbe55);
+            padding: 3px 12px;
+            border-radius: 8px;
+            letter-spacing: 0.08em;
+            box-shadow: 0 4px 14px rgba(255, 224, 138, 0.36);
+        }
+
+        .summary-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: clamp(6px, 1.6vmin, 12px);
+        }
+
+        .metric-box {
+            background: rgba(17, 19, 28, 0.62);
+            border: 1px solid rgba(183, 167, 255, 0.22);
+            border-radius: 12px;
+            padding: clamp(7px, 1.6vmin, 12px) 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .metric-label {
+            font-size: clamp(10px, 1.6vmin, 12px);
+            color: var(--muted);
+        }
+
+        .metric-value {
+            font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+            font-size: clamp(14px, 2.6vmin, 19px);
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            color: var(--text);
+        }
+
+        .metric-value.is-gold {
+            color: var(--gold);
+        }
+
+        .metric-value.is-primary {
+            color: var(--primary);
+        }
+
+        .sync-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: clamp(11px, 1.7vmin, 12px);
+            color: var(--primary);
+            background: rgba(183, 167, 255, 0.12);
+            border: 1px solid rgba(183, 167, 255, 0.28);
+            border-radius: 999px;
+            padding: 3px 11px;
+        }
+
+        .sync-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--green-border);
+            box-shadow: 0 0 8px var(--green-border);
+        }
+
+        .rounds-bar {
+            flex: 0 0 auto;
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: clamp(5px, 1.2vmin, 10px);
+        }
+
+        .round-slot {
+            background: var(--card-dark);
+            border: 1px solid rgba(183, 167, 255, 0.14);
+            border-radius: clamp(8px, 1.5vmin, 12px);
+            padding: clamp(5px, 1.1vmin, 9px) 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            min-width: 0;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .round-slot.is-current {
+            border-color: var(--primary);
+            background: rgba(183, 167, 255, 0.13);
+            box-shadow: 0 0 12px rgba(183, 167, 255, 0.18);
+        }
+
+        .round-slot.is-done {
+            border-color: rgba(183, 167, 255, 0.34);
+        }
+
+        .round-slot.is-best {
+            border-color: rgba(255, 224, 138, 0.78);
+            background: var(--gold-soft);
+        }
+
+        .round-slot-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+        }
+
+        .round-slot-val {
+            font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+            font-size: clamp(11px, 2vmin, 14px);
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .round-slot.is-done .round-slot-val {
+            color: var(--text);
+        }
+
+        .round-slot.is-best .round-slot-val {
+            color: var(--gold);
+        }
+
+        .kbd-tip {
+            font-size: 11px;
+            color: rgba(244, 245, 251, 0.62);
+        }
+
+        @media (max-width: 440px) {
+            .brand-tag {
+                display: none;
+            }
+
+            .hud-pill {
+                padding: 4px 8px;
+            }
+        }
+
+        @media (max-height: 440px) {
+            .cabinet {
+                gap: 6px;
+                padding: 8px 10px;
+            }
+
+            .beacon {
+                width: 44px;
+                height: 44px;
+                font-size: 20px;
+            }
+
+            .stage-content {
+                gap: 6px;
+            }
+
+            .big-ms-num {
+                font-size: clamp(34px, 9vh, 52px);
+            }
+
+            .kbd-tip {
+                display: none;
+            }
+        }
+
+        @media (max-height: 360px) {
+            .beacon,
+            .sync-badge,
+            .kbd-tip {
+                display: none;
+            }
+
+            .big-ms-num {
+                font-size: clamp(28px, 9vh, 42px);
+            }
+
+            .metric-box {
+                padding: 4px;
+            }
+
+            .arcade-btn {
+                padding: 6px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="viewport">
+        <main class="cabinet" aria-label="街机反应力训练">
+            <header class="hud">
+                <div class="brand">
+                    <span class="brand-lamp" aria-hidden="true"></span>
+                    <span class="brand-title">瞬影反应</span>
+                    <span class="brand-tag">ARCADE</span>
+                </div>
+                <div class="hud-controls">
+                    <div class="hud-pill">
+                        <span class="hud-pill-label">轮次</span>
+                        <span class="hud-pill-val" id="hudRound">1/5</span>
+                    </div>
+                    <div class="hud-pill">
+                        <span class="hud-pill-label">最佳</span>
+                        <span class="hud-pill-val is-gold" id="hudBest">--</span>
+                    </div>
+                    <button type="button" class="sound-btn" id="soundBtn" aria-label="切换音效" title="切换音效">
+                        <svg id="soundIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <section class="stage is-idle" id="stage" tabindex="0" role="button" aria-live="polite" aria-label="反应测试主区域">
+                <div class="stage-content" id="stageContent"></div>
+            </section>
+
+            <footer class="rounds-bar" id="roundsBar" aria-label="五轮成绩记录"></footer>
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const TOTAL_ROUNDS = 5;
+            const MIN_DELAY_MS = 1400;
+            const MAX_DELAY_MS = 4200;
+            const INPUT_LOCKOUT_MS = 260;
+            const FALSE_START_PENALTY_MS = 1000;
+            const STORAGE_KEY = 'qingzhou_reaction_arcade_best_ms';
+
+            const GameState = Object.freeze({
+                IDLE: 'idle',
+                WAITING: 'waiting',
+                READY: 'ready',
+                EARLY: 'early',
+                RESULT: 'result',
+                SUMMARY: 'summary'
+            });
+
+            const stageEl = document.getElementById('stage');
+            const stageContentEl = document.getElementById('stageContent');
+            const roundsBarEl = document.getElementById('roundsBar');
+            const hudRoundEl = document.getElementById('hudRound');
+            const hudBestEl = document.getElementById('hudBest');
+            const soundBtnEl = document.getElementById('soundBtn');
+            const soundIconEl = document.getElementById('soundIcon');
+
+            let currentState = GameState.IDLE;
+            let roundIndex = 0;
+            let roundTimes = [];
+            let falseStarts = 0;
+            let lastReactionMs = 0;
+            let isNewRecord = false;
+            let bestAvgMs = loadBestRecord();
+
+            let greenStartTime = 0;
+            let stateEnteredAt = 0;
+            let waitTimerId = null;
+            let rafId = null;
+
+            let soundEnabled = true;
+            let audioCtx = null;
+
+            function loadBestRecord() {
+                try {
+                    const raw = window.localStorage.getItem(STORAGE_KEY);
+                    if (!raw) {
+                        return null;
+                    }
+                    const parsed = Number(raw);
+                    if (Number.isFinite(parsed) && parsed > 0) {
+                        return Math.round(parsed);
+                    }
+                } catch (err) {
+                    return null;
+                }
+                return null;
+            }
+
+            function saveBestRecord(ms) {
+                try {
+                    window.localStorage.setItem(STORAGE_KEY, String(Math.round(ms)));
+                } catch (err) {
+                    // 受限 iframe 环境不支持本地存储时静默跳过
+                }
+            }
+
+            function getAudioContext() {
+                if (!soundEnabled) {
+                    return null;
+                }
+                if (!audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) {
+                        return null;
+                    }
+                    audioCtx = new Ctx();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(function () {});
+                }
+                return audioCtx;
+            }
+
+            function playTone(freqStart, freqEnd, durationSec, waveType, peakGain, delaySec) {
+                const ctx = getAudioContext();
+                if (!ctx) {
+                    return;
+                }
+                const startAt = ctx.currentTime + (delaySec || 0);
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = waveType;
+                osc.frequency.setValueAtTime(freqStart, startAt);
+                if (freqEnd !== freqStart) {
+                    osc.frequency.exponentialRampToValueAtTime(freqEnd, startAt + durationSec);
+                }
+                gain.gain.setValueAtTime(0.0001, startAt);
+                gain.gain.linearRampToValueAtTime(peakGain, startAt + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0001, startAt + durationSec);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(startAt);
+                osc.stop(startAt + durationSec + 0.02);
+            }
+
+            function playStartSfx() {
+                playTone(360, 480, 0.06, 'triangle', 0.09, 0);
+            }
+
+            function playHitSfx(ms) {
+                if (ms < 220) {
+                    playTone(740, 1180, 0.11, 'sine', 0.14, 0);
+                } else {
+                    playTone(540, 820, 0.1, 'sine', 0.12, 0);
+                }
+            }
+
+            function playEarlySfx() {
+                playTone(170, 105, 0.18, 'sawtooth', 0.11, 0);
+            }
+
+            function playFinishSfx() {
+                playTone(523.25, 523.25, 0.11, 'triangle', 0.12, 0);
+                playTone(659.25, 659.25, 0.11, 'triangle', 0.12, 0.09);
+                playTone(783.99, 783.99, 0.12, 'triangle', 0.13, 0.18);
+                playTone(1046.5, 1046.5, 0.24, 'triangle', 0.15, 0.28);
+            }
+
+            function getRating(ms) {
+                if (ms < 180) {
+                    return { rank: 'SSS', label: '瞬影神速' };
+                }
+                if (ms < 220) {
+                    return { rank: 'SS', label: '职业神经' };
+                }
+                if (ms < 260) {
+                    return { rank: 'S', label: '极速反应' };
+                }
+                if (ms < 310) {
+                    return { rank: 'A', label: '敏锐出手' };
+                }
+                if (ms < 380) {
+                    return { rank: 'B', label: '稳定发挥' };
+                }
+                return { rank: 'C', label: '热身状态' };
+            }
+
+            function clearPendingTimers() {
+                if (waitTimerId !== null) {
+                    window.clearTimeout(waitTimerId);
+                    waitTimerId = null;
+                }
+                if (rafId !== null) {
+                    window.cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+            }
+
+            function computeStats() {
+                let sum = 0;
+                let bestSingle = Infinity;
+                let worstSingle = 0;
+                for (let i = 0; i < roundTimes.length; i += 1) {
+                    const val = roundTimes[i];
+                    sum += val;
+                    if (val < bestSingle) {
+                        bestSingle = val;
+                    }
+                    if (val > worstSingle) {
+                        worstSingle = val;
+                    }
+                }
+                const rawAvgMs = Math.max(1, Math.round(sum / roundTimes.length));
+                const penaltyMs = falseStarts * FALSE_START_PENALTY_MS;
+                const finalMs = rawAvgMs + penaltyMs;
+                return {
+                    rawAvgMs: rawAvgMs,
+                    penaltyMs: penaltyMs,
+                    finalMs: finalMs,
+                    bestSingle: Math.max(1, Math.round(bestSingle)),
+                    worstSingle: Math.max(1, Math.round(worstSingle))
+                };
+            }
+
+            function submitLeaderboardScore(stats, earlyCount) {
+                let summary = '最快 ' + stats.bestSingle.toString() + 'ms · 抢跑 ' + earlyCount.toString() + '次';
+                if (stats.penaltyMs > 0) {
+                    summary += '(+' + stats.penaltyMs.toString() + 'ms)';
+                }
+                try {
+                    window.parent.postMessage({
+                        type: 'QINGZHOU_SUBMIT_SCORE',
+                        durationMs: stats.finalMs,
+                        summary: summary
+                    }, '*');
+                } catch (err) {
+                    // 忽略受限宿主环境抛出的 postMessage 异常
+                }
+            }
+
+            function updateHud() {
+                const displayRound = currentState === GameState.SUMMARY
+                    ? TOTAL_ROUNDS
+                    : Math.min(roundIndex + 1, TOTAL_ROUNDS);
+                hudRoundEl.textContent = displayRound.toString() + '/' + TOTAL_ROUNDS.toString();
+                if (bestAvgMs !== null) {
+                    hudBestEl.textContent = bestAvgMs.toString() + 'ms';
+                } else {
+                    hudBestEl.textContent = '--';
+                }
+            }
+
+            function updateSoundButton() {
+                if (soundEnabled) {
+                    soundBtnEl.classList.remove('is-muted');
+                    soundIconEl.innerHTML =
+                        '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
+                        '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>' +
+                        '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+                } else {
+                    soundBtnEl.classList.add('is-muted');
+                    soundIconEl.innerHTML =
+                        '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
+                        '<line x1="23" y1="9" x2="17" y2="15"></line>' +
+                        '<line x1="17" y1="9" x2="23" y2="15"></line>';
+                }
+            }
+
+            function renderRounds() {
+                let bestSingleIdx = -1;
+                if (roundTimes.length > 0) {
+                    let minVal = Infinity;
+                    for (let i = 0; i < roundTimes.length; i += 1) {
+                        if (roundTimes[i] < minVal) {
+                            minVal = roundTimes[i];
+                            bestSingleIdx = i;
+                        }
+                    }
+                }
+
+                let html = '';
+                for (let i = 0; i < TOTAL_ROUNDS; i += 1) {
+                    const classes = ['round-slot'];
+                    let valueText = '--';
+                    if (i < roundTimes.length) {
+                        classes.push('is-done');
+                        if (i === bestSingleIdx) {
+                            classes.push('is-best');
+                        }
+                        valueText = Math.round(roundTimes[i]).toString() + 'ms';
+                    } else if (i === roundIndex && currentState !== GameState.SUMMARY) {
+                        classes.push('is-current');
+                    }
+                    html +=
+                        '<div class="' + classes.join(' ') + '">' +
+                        '<span class="round-slot-label">R' + (i + 1).toString() + '</span>' +
+                        '<span class="round-slot-val">' + valueText + '</span>' +
+                        '</div>';
+                }
+                roundsBarEl.innerHTML = html;
+            }
+
+            function setStageClass(stateClass) {
+                stageEl.className = 'stage ' + stateClass;
+            }
+
+            function renderStage() {
+                if (currentState === GameState.IDLE) {
+                    setStageClass('is-idle');
+                    stageContentEl.innerHTML =
+                        '<div class="beacon beacon--red" aria-hidden="true">●</div>' +
+                        '<div class="status-chip">红灯警戒 · 抢跑每次罚时 +1000ms</div>' +
+                        '<h1 class="headline">等待屏幕变绿再点击</h1>' +
+                        '<p class="subtext">画面现在是红色。开始后请保持专注，屏幕转为绿色瞬间立刻点击，完成 5 轮结算平均用时（每次抢跑额外加 1000ms）。</p>' +
+                        '<div class="cta-pill">点击屏幕或按空格开始</div>';
+                    return;
+                }
+
+                if (currentState === GameState.WAITING) {
+                    setStageClass('is-waiting');
+                    stageContentEl.innerHTML =
+                        '<div class="beacon beacon--red" aria-hidden="true">●</div>' +
+                        '<div class="status-chip">第 ' + (roundIndex + 1).toString() + ' / ' + TOTAL_ROUNDS.toString() + ' 轮 · 红灯等待</div>' +
+                        '<h1 class="headline">不要点击！等待变绿...</h1>' +
+                        '<p class="subtext">盯紧屏幕，变绿瞬间立即按下</p>';
+                    return;
+                }
+
+                if (currentState === GameState.READY) {
+                    setStageClass('is-ready');
+                    stageContentEl.innerHTML =
+                        '<div class="beacon beacon--green" aria-hidden="true">GO</div>' +
+                        '<div class="status-chip">绿灯已亮</div>' +
+                        '<h1 class="headline">立刻点击！</h1>' +
+                        '<p class="subtext">点击屏幕或按空格键</p>';
+                    return;
+                }
+
+                if (currentState === GameState.EARLY) {
+                    const totalPenalty = falseStarts * FALSE_START_PENALTY_MS;
+                    setStageClass('is-early');
+                    stageContentEl.innerHTML =
+                        '<div class="beacon beacon--early" aria-hidden="true">!</div>' +
+                        '<div class="status-chip is-gold">抢跑犯规 · 罚时 +' + FALSE_START_PENALTY_MS.toString() + 'ms</div>' +
+                        '<h1 class="headline is-gold">太早了！还没变绿</h1>' +
+                        '<p class="subtext">当前累计抢跑 ' + falseStarts.toString() + ' 次（共罚时 +' + totalPenalty.toString() + 'ms），点击屏幕或按空格重测本轮</p>';
+                    return;
+                }
+
+                if (currentState === GameState.RESULT) {
+                    const roundedMs = Math.round(lastReactionMs);
+                    const rating = getRating(roundedMs);
+                    setStageClass('is-result');
+                    stageContentEl.innerHTML =
+                        '<div class="status-chip is-primary">第 ' + (roundIndex + 1).toString() + ' / ' + TOTAL_ROUNDS.toString() + ' 轮 · ' + rating.rank + ' ' + rating.label + '</div>' +
+                        '<div class="big-ms">' +
+                        '<span class="big-ms-num">' + roundedMs.toString() + '</span>' +
+                        '<span class="big-ms-unit">ms</span>' +
+                        '</div>' +
+                        '<p class="subtext">点击任意位置或按空格进入下一轮</p>';
+                    return;
+                }
+
+                if (currentState === GameState.SUMMARY) {
+                    const stats = computeStats();
+                    const rating = getRating(stats.finalMs);
+                    const recordTag = isNewRecord ? '新纪录 · ' : '';
+                    const penaltyText = stats.penaltyMs > 0
+                        ? '+' + stats.penaltyMs.toString() + 'ms'
+                        : '0ms';
+                    const breakdownHtml = stats.penaltyMs > 0
+                        ? '<p class="subtext">原始均速 ' + stats.rawAvgMs.toString() + 'ms + 抢跑罚时 ' + stats.penaltyMs.toString() + 'ms（' + falseStarts.toString() + '次）</p>'
+                        : '';
+
+                    setStageClass('is-summary');
+                    stageContentEl.innerHTML =
+                        '<div class="summary-head">' +
+                        '<span class="rank-badge">' + rating.rank + '</span>' +
+                        '<span class="status-chip is-gold">' + recordTag + rating.label + '</span>' +
+                        '</div>' +
+                        '<div class="big-ms">' +
+                        '<span class="big-ms-num">' + stats.finalMs.toString() + '</span>' +
+                        '<span class="big-ms-unit">ms</span>' +
+                        '</div>' +
+                        breakdownHtml +
+                        '<div class="summary-grid">' +
+                        '<div class="metric-box"><span class="metric-label">最快单轮</span><span class="metric-value is-gold">' + stats.bestSingle.toString() + 'ms</span></div>' +
+                        '<div class="metric-box"><span class="metric-label">最慢单轮</span><span class="metric-value is-primary">' + stats.worstSingle.toString() + 'ms</span></div>' +
+                        '<div class="metric-box"><span class="metric-label">抢跑罚时</span><span class="metric-value">' + penaltyText + '</span></div>' +
+                        '</div>' +
+                        '<div class="sync-badge"><span class="sync-dot" aria-hidden="true"></span><span>最终用时已上报轻舟排行榜</span></div>' +
+                        '<button type="button" class="arcade-btn" id="restartBtn">再来一局</button>' +
+                        '<span class="kbd-tip">按空格或回车快速重开</span>';
+                }
+            }
+
+            function startRound() {
+                clearPendingTimers();
+                currentState = GameState.WAITING;
+                stateEnteredAt = performance.now();
+                updateHud();
+                renderRounds();
+                renderStage();
+
+                const delay = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
+                waitTimerId = window.setTimeout(function () {
+                    waitTimerId = null;
+                    if (currentState !== GameState.WAITING) {
+                        return;
+                    }
+                    rafId = window.requestAnimationFrame(function () {
+                        rafId = null;
+                        if (currentState !== GameState.WAITING) {
+                            return;
+                        }
+                        currentState = GameState.READY;
+                        renderStage();
+                        greenStartTime = performance.now();
+                        stateEnteredAt = greenStartTime;
+                    });
+                }, delay);
+            }
+
+            function restartGame() {
+                clearPendingTimers();
+                roundIndex = 0;
+                roundTimes = [];
+                falseStarts = 0;
+                lastReactionMs = 0;
+                isNewRecord = false;
+                playStartSfx();
+                startRound();
+            }
+
+            function finishGame() {
+                clearPendingTimers();
+                const stats = computeStats();
+
+                if (bestAvgMs === null || stats.finalMs < bestAvgMs) {
+                    bestAvgMs = stats.finalMs;
+                    isNewRecord = true;
+                    saveBestRecord(bestAvgMs);
+                } else {
+                    isNewRecord = false;
+                }
+
+                currentState = GameState.SUMMARY;
+                stateEnteredAt = performance.now();
+                playFinishSfx();
+                submitLeaderboardScore(stats, falseStarts);
+                updateHud();
+                renderRounds();
+                renderStage();
+            }
+
+            function handleStageTrigger(triggerTime) {
+                if (currentState === GameState.READY) {
+                    const reactionMs = Math.max(1, triggerTime - greenStartTime);
+                    lastReactionMs = reactionMs;
+                    roundTimes.push(reactionMs);
+                    if (roundTimes.length >= TOTAL_ROUNDS) {
+                        finishGame();
+                        return;
+                    }
+                    playHitSfx(reactionMs);
+                    currentState = GameState.RESULT;
+                    stateEnteredAt = triggerTime;
+                    renderRounds();
+                    renderStage();
+                    return;
+                }
+
+                if (currentState === GameState.WAITING) {
+                    clearPendingTimers();
+                    falseStarts += 1;
+                    currentState = GameState.EARLY;
+                    stateEnteredAt = triggerTime;
+                    playEarlySfx();
+                    renderStage();
+                    return;
+                }
+
+                if (currentState === GameState.IDLE) {
+                    playStartSfx();
+                    startRound();
+                    return;
+                }
+
+                if (currentState === GameState.EARLY) {
+                    if (triggerTime - stateEnteredAt < INPUT_LOCKOUT_MS) {
+                        return;
+                    }
+                    playStartSfx();
+                    startRound();
+                    return;
+                }
+
+                if (currentState === GameState.RESULT) {
+                    if (triggerTime - stateEnteredAt < INPUT_LOCKOUT_MS) {
+                        return;
+                    }
+                    roundIndex += 1;
+                    playStartSfx();
+                    startRound();
+                }
+            }
+
+            stageEl.addEventListener('pointerdown', function (event) {
+                const now = performance.now();
+                if (event.pointerType === 'mouse' && event.button !== 0) {
+                    return;
+                }
+                const target = event.target;
+                if (target && target.closest && target.closest('#restartBtn')) {
+                    event.preventDefault();
+                    if (now - stateEnteredAt >= INPUT_LOCKOUT_MS) {
+                        restartGame();
+                    }
+                    return;
+                }
+                if (currentState === GameState.SUMMARY) {
+                    return;
+                }
+                event.preventDefault();
+                handleStageTrigger(now);
+            });
+
+            window.addEventListener('keydown', function (event) {
+                const now = performance.now();
+                if (event.code !== 'Space' && event.code !== 'Enter') {
+                    return;
+                }
+                if (event.repeat) {
+                    return;
+                }
+                if (document.activeElement === soundBtnEl && event.code === 'Enter') {
+                    return;
+                }
+                event.preventDefault();
+                if (currentState === GameState.SUMMARY) {
+                    if (now - stateEnteredAt >= INPUT_LOCKOUT_MS) {
+                        restartGame();
+                    }
+                    return;
+                }
+                handleStageTrigger(now);
+            });
+
+            soundBtnEl.addEventListener('pointerdown', function (event) {
+                event.stopPropagation();
+            });
+
+            soundBtnEl.addEventListener('click', function (event) {
+                event.stopPropagation();
+                soundBtnEl.blur();
+                soundEnabled = !soundEnabled;
+                updateSoundButton();
+                if (soundEnabled) {
+                    playStartSfx();
+                }
+            });
+
+            updateHud();
+            updateSoundButton();
+            renderRounds();
+            renderStage();
+        }());
+    </script>
+</body>
+</html>
