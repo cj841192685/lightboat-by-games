@@ -13,6 +13,9 @@ const UI = (() => {
   let suppressNextClick = false;
   let hoveredHandIdx = -1;
   let hoveredMapNodeId = null;
+  let hoveredLegendType = null;
+  let pinnedLegendType = null;
+  let mapPanState = null;
   let pendingPotionSlot = -1;
   let openPotionSlot = -1;
   let logDrawerOpen = false;
@@ -598,7 +601,8 @@ const UI = (() => {
     if (id === 'sig_luoji') return cb.stance === 'divinity';
     if (id === 'wt_innerp') return cb.stance === 'calm';
     if (id === 'wt_fearno') return alive.some(e => e.intent && e.intent.type && e.intent.type.includes('atk'));
-    if (['wt_emptyfist', 'wt_emptybody', 'wt_emptymind', 'wt_eruption', 'wt_tantrum', 'sig_elena'].includes(id)) return cb.stance === 'calm';
+    if (id === 'sig_elena') return cb.stance === 'calm' || cb.stance === 'wrath';
+    if (['wt_emptyfist', 'wt_emptybody', 'wt_emptymind', 'wt_eruption', 'wt_tantrum'].includes(id)) return cb.stance === 'calm';
     if (['ic_bodyslam', 'sig_balier', 'ic_entrench'].includes(id)) return cb.block >= 12;
     if (id === 'ic_limit') return (cb.playerStatus.str || 0) >= 2;
     if (id === 'si_catalyst') return alive.some(e => (e.status.poison || 0) > 0);
@@ -1032,8 +1036,26 @@ const UI = (() => {
   }
 
   // =========================================================================
-  // PLANAR NON-CROSSING SPIRE MAP SCREEN
+  // AUTHENTIC SLAY-THE-SPIRE STAR-CHART SCROLL MAP (Tall Steep Paths, Crisp Vector Icons, Legend Highlight)
   // =========================================================================
+  const MAP_SVG_ICONS = {
+    monster: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M21 5.5L18.8 6.2L9.5 17.5L10.5 18.5L21.8 9.2L22.5 7Z" fill="currentColor" opacity="0.28"/><path d="M7 5.5L9.2 6.2L18.5 17.5L17.5 18.5L6.2 9.2L5.5 7Z" fill="currentColor" opacity="0.28"/><path d="M21.5 6L9.5 18M6.5 21L9.5 18M7.2 15.8L12.2 20.8M6.5 6L18.5 18M21.5 21L18.5 18M20.8 15.8L15.8 20.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    elite: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M6 7C6 11 8 12.5 9.5 13C8.5 15 9 18.5 11.5 20V22.5H16.5V20C19 18.5 19.5 15 18.5 13C20 12.5 22 11 22 7C20.2 9.2 18.6 9.8 17.4 9.5C16.2 8.2 11.8 8.2 10.6 9.5C9.4 9.8 7.8 9.2 6 7Z" fill="currentColor" opacity="0.22"/><path d="M6 7C6 11 8 12.5 9.5 13C8.5 15 9 18.5 11.5 20V22.5H16.5V20C19 18.5 19.5 15 18.5 13C20 12.5 22 11 22 7C20.2 9.2 18.6 9.8 17.4 9.5C16.2 8.2 11.8 8.2 10.6 9.5C9.4 9.8 7.8 9.2 6 7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="11.8" cy="14.5" r="1.4" fill="currentColor"/><circle cx="16.2" cy="14.5" r="1.4" fill="currentColor"/><path d="M12.5 20V22.5M15.5 20V22.5" stroke="currentColor" stroke-width="1.6"/></svg>`,
+    event: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M10 10.2C10 7.6 11.9 6 14.3 6C16.8 6 18.5 7.5 18.5 9.8C18.5 11.6 17.4 12.7 15.7 13.7C14.5 14.4 14 15.1 14 16.5V17.4" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/><circle cx="14" cy="21.4" r="1.8" fill="currentColor"/></svg>`,
+    shop: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M10.5 7.5L12 10.5H16L17.5 7.5L15.2 6H12.8L10.5 7.5Z" fill="currentColor" opacity="0.3"/><path d="M10.5 7.5L12 10.5H16L17.5 7.5M11.5 10.5C8 12 7 15.2 7.4 18.5C7.8 21 10.4 22.5 14 22.5C17.6 22.5 20.2 21 20.6 18.5C21 15.2 20 12 16.5 10.5H11.5Z" fill="currentColor" opacity="0.18"/><path d="M10.5 7.5L12 10.5H16L17.5 7.5M11.5 10.5C8 12 7 15.2 7.4 18.5C7.8 21 10.4 22.5 14 22.5C17.6 22.5 20.2 21 20.6 18.5C21 15.2 20 12 16.5 10.5H11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 13.5V19.5M11.5 16.5H16.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+    rest: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M14.2 5.5C14.8 8.8 11.2 10.6 11.2 14C11.2 16.1 12.6 17.6 14.3 17.6C16.3 17.6 17.8 15.9 17.8 13.6C17.8 11.7 16.8 10 15.9 8.8C18.5 10.2 20 12.6 20 15.2C20 18.2 17.4 20.2 14 20.2C10.5 20.2 8 18 8 14.8C8 11.2 11.4 8.6 14.2 5.5Z" fill="currentColor" opacity="0.28" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 22.5L20.5 19.8M7.5 19.8L20.5 22.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`,
+    chest: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><rect x="5.5" y="8.5" width="17" height="13.5" rx="2.5" fill="currentColor" opacity="0.2" stroke="currentColor" stroke-width="2"/><path d="M5.5 14H22.5M12.5 12.5H15.5V16.5H12.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+  };
+
+  function hashSeed(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+  }
+
   function computeForwardReachable(map, startIds) {
     const nodeById = new Map(map.nodes.map(n => [n.id, n]));
     const vis = new Set();
@@ -1071,6 +1093,19 @@ const UI = (() => {
     });
   }
 
+  function updateMapLegendHighlight() {
+    const activeType = hoveredLegendType || pinnedLegendType;
+    document.querySelectorAll('.map-node[data-node-type]').forEach(el => {
+      const match = !!activeType && el.dataset.nodeType === activeType;
+      el.classList.toggle('legend-hi', match);
+      el.classList.toggle('legend-dim', !!activeType && !match && !el.classList.contains('visited'));
+    });
+    document.querySelectorAll('.map-legend-item[data-legend-type]').forEach(el => {
+      el.classList.toggle('active', el.dataset.legendType === pinnedLegendType);
+      el.classList.toggle('hovering', el.dataset.legendType === hoveredLegendType);
+    });
+  }
+
   function renderMapContent(map, interactive = true) {
     const run = Engine.state.run;
     const pilot = run ? Engine.getPilot(run.pilotId) : null;
@@ -1079,67 +1114,78 @@ const UI = (() => {
     const futureSet = computeForwardReachable(map, reachable);
     const nodeById = new Map(map.nodes.map(n => [n.id, n]));
 
-    // Build traveled edge set from visitedPath (gracefully handles legacy saves too)
+    // Build traveled edge set from visitedPath
     const traveledEdges = new Set();
     const vp = Array.isArray(map.visitedPath) ? map.visitedPath : [];
     for (let i = 0; i < vp.length - 1; i++) {
       traveledEdges.add(`${vp[i]}->${vp[i + 1]}`);
     }
 
-    // Crisp architectural SVG coordinate grid: 600 x 780
-    const VB_W = 600;
-    const VB_H = 780;
-    const colXs = [132, 244, 356, 468];
-    const rowY = (r) => (r === 9 ? 66 : 726 - r * 72);
+    // Generous Slay-the-Spire scroll geometry: 540 x 1140 -> steep 44°-90° climbing paths!
+    const VB_W = 540;
+    const VB_H = 1140;
+    const colXs = [110, 216, 324, 430];
+    const rowY = (r) => (r === 9 ? 94 : 1062 - r * 100);
+    const seedSalt = `${map.act}_${map.bossTid || 'b'}`;
     const nodeCoord = (n) => {
-      const x = n.type === 'boss' ? 300 : colXs[Math.max(0, Math.min(3, n.col))];
-      const y = rowY(n.row);
+      if (n.type === 'boss') {
+        return { x: 270, y: rowY(9), xPct: 50, yPct: (rowY(9) / VB_H) * 100 };
+      }
+      const h = hashSeed(`${seedSalt}_${n.id}`);
+      const jx = ((h % 19) - 9) * 1.1;       // gentle ±10px organic horizontal offset
+      const jy = (((h >> 5) % 11) - 5) * 1.0; // gentle ±5px organic vertical offset
+      const x = colXs[Math.max(0, Math.min(3, n.col))] + jx;
+      const y = rowY(n.row) + jy;
       return { x, y, xPct: (x / VB_W) * 100, yPct: (y / VB_H) * 100 };
     };
 
-    // Determine active playable row for floor-rail highlight
+    const coordsById = new Map();
+    map.nodes.forEach(n => coordsById.set(n.id, nodeCoord(n)));
+
     const activeRows = new Set(reachable.map(id => nodeById.get(id)?.row).filter(r => r !== undefined));
-
-    const icons = { monster:'⚔', elite:'☠', event:'?', shop:'💎', rest:'🔥', chest:'🎁', boss:'👑' };
     const names = { monster:'遭遇战', elite:'精英守卫', event:'星海奇遇', shop:'银河黑市', rest:'星港休整', chest:'星海宝箱', boss:'位面首领' };
+    const textIcons = { monster:'⚔', elite:'☠', event:'?', shop:'💎', rest:'🔥', chest:'🎁', boss:'👑' };
 
-    // Horizontal subtle floor grid lines inside SVG
-    let svgGuides = '';
+    // Subtle left-margin floor markers (clean, zero clutter!)
     let floorRailHtml = '';
     for (let r = 0; r <= 9; r++) {
-      const y = rowY(r);
-      const yPct = (y / VB_H) * 100;
+      const yPct = (rowY(r) / VB_H) * 100;
       const absFloor = (map.act - 1) * 10 + r + 1;
       const isCurRow = activeRows.has(r);
       const rowBadge = r === 9 ? 'BOSS' : `${absFloor}F`;
-      svgGuides += `<line class="map-floor-line ${isCurRow ? 'active' : ''}" x1="58" y1="${y}" x2="554" y2="${y}" vector-effect="non-scaling-stroke" />`;
       floorRailHtml += `<div class="map-floor-tag ${isCurRow ? 'active' : ''} ${r === 9 ? 'is-boss' : ''}" style="top:${yPct.toFixed(3)}%">${rowBadge}</div>`;
     }
 
-    // Build smooth S-curve Bezier SVG paths (trimmed short of circles & labels so lines NEVER slice text!)
+    // Build authentic Slay-the-Spire stepping-stone dotted paths (vector-trimmed + gentle natural bow!)
     const edgePaths = { dim: [], future: [], traveled: [], next: [] };
     map.nodes.forEach(n => {
-      const p1 = nodeCoord(n);
+      const p1 = coordsById.get(n.id);
       n.next.forEach(nid => {
         const t = nodeById.get(nid);
         if (!t) return;
-        const p2 = nodeCoord(t);
-        const sy = p1.y - (n.type === 'boss' ? 28 : 19);
-        const ey = p2.y + (t.type === 'boss' ? 37 : 25);
-        const spanY = sy - ey;
+        const p2 = coordsById.get(nid);
         const dx = p2.x - p1.x;
-        const cp1x = p1.x + dx * 0.18;
-        const cp1y = sy - spanY * 0.54;
-        const cp2x = p2.x - dx * 0.18;
-        const cp2y = ey + spanY * 0.54;
-        const d = `M ${p1.x.toFixed(1)} ${sy.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${ey.toFixed(1)}`;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const padStart = n.type === 'boss' ? 50 : 24;
+        const padEnd = t.type === 'boss' ? 66 : 24;
+        const sx = p1.x + ux * padStart;
+        const sy = p1.y + uy * padStart;
+        const ex = p2.x - ux * padEnd;
+        const ey = p2.y - uy * padEnd;
+        const eh = hashSeed(`${n.id}_${t.id}`);
+        const bow = ((eh % 9) - 4) * 1.9;
+        const mx = (sx + ex) / 2 - uy * bow;
+        const my = (sy + ey) / 2 + ux * bow;
+        const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`;
 
         const isTraveled = traveledEdges.has(`${n.id}->${t.id}`) || (!vp.length && n.visited && t.visited);
         const isNext = (n.id === map.currentNodeId && reachSet.has(t.id));
         const isFuture = futureSet.has(n.id) && futureSet.has(t.id);
         const bucket = isNext ? 'next' : isTraveled ? 'traveled' : isFuture ? 'future' : 'dim';
-        const cls = `map-edge edge-${bucket}`;
-        edgePaths[bucket].push(`<path class="${cls}" data-from="${n.id}" data-to="${t.id}" d="${d}" fill="none" vector-effect="non-scaling-stroke" />`);
+        edgePaths[bucket].push(`<path class="map-edge edge-${bucket}" data-from="${n.id}" data-to="${t.id}" d="${d}" fill="none" />`);
       });
     });
     const svgEdges = [...edgePaths.dim, ...edgePaths.future, ...edgePaths.traveled, ...edgePaths.next].join('');
@@ -1148,8 +1194,9 @@ const UI = (() => {
     const bossIntel = (map.bossTid && BOSS_INTEL[map.bossTid]) ? BOSS_INTEL[map.bossTid] : '';
     const bossShort = bossTpl ? bossTpl.name.replace(/\s*\[.*?\]/, '') : '位面首领';
 
+    // Clean icon-only nodes (ONLY Boss displays a title plaque — zero repetitive Chinese text spam!)
     const nodesHtml = map.nodes.map(n => {
-      const pos = nodeCoord(n);
+      const pos = coordsById.get(n.id);
       const isReach = reachSet.has(n.id);
       const isCur = n.id === map.currentNodeId;
       const isFuture = !isReach && !n.visited && futureSet.has(n.id);
@@ -1166,23 +1213,23 @@ const UI = (() => {
       ].filter(Boolean).join(' ');
 
       const absFloor = (map.act - 1) * 10 + n.row + 1;
-      const tipTitle = (n.type === 'boss' && bossTpl) ? `👑 ${bossShort}` : `${icons[n.type]} ${names[n.type]}`;
+      const tipTitle = (n.type === 'boss' && bossTpl) ? `👑 ${bossShort}` : `${textIcons[n.type]} ${names[n.type]}`;
       const tipSub = n.type === 'boss' ? `第 ${absFloor} 层 · 本幕位面首领` : `第 ${absFloor} 层`;
       const tipBody = (n.type === 'boss' && bossIntel)
         ? `${bossIntel}${interactive && isReach ? '（点击跃迁决战！）' : ''}`
-        : (interactive && isReach ? '点击跃迁进入此节点！（悬停可预览前方整条航线）' : isCur ? '当前所在星域节点' : n.visited ? '已探索节点' : isFuture ? '前方可达航线节点（悬停可预览分支）' : '其他航线分支');
+        : (interactive && isReach ? '点击跃迁进入此节点！（悬停可预览前方完整航线）' : isCur ? '当前所在星域节点' : n.visited ? '已探索节点' : isFuture ? '前方可达航线节点（悬停可预览分支）' : '已错过分支');
 
       const innerContent = (n.type === 'boss' && bossTpl && bossTpl.sprite)
-        ? `<img class="map-boss-thumb" src="${bossTpl.sprite}" alt="${bossShort}" /><span class="map-boss-crown">👑</span>`
-        : `<span class="map-node-icon">${icons[n.type]}</span>`;
+        ? `<img class="map-boss-thumb" src="${bossTpl.sprite}" alt="${bossShort}" /><span class="map-boss-crown">👑</span><span class="map-boss-nameplate">${bossShort}</span>`
+        : `<span class="map-node-icon">${MAP_SVG_ICONS[n.type] || textIcons[n.type]}</span>`;
 
       const statusBadge = isCur && pilot
         ? `<img class="map-here-badge" src="${pilot.portrait}" alt="${pilot.name}" />`
-        : (n.visited && !isCur ? `<span class="map-done-badge">✓</span>` : '');
+        : (n.visited && !isCur ? `<span class="map-done-stamp">✓</span>` : '');
 
       const canClick = interactive && isReach;
       return `
-        <button type="button" class="${cls}" data-node-id="${n.id}"
+        <button type="button" class="${cls}" data-node-id="${n.id}" data-node-type="${n.type}"
           style="left:${pos.xPct.toFixed(3)}%;top:${pos.yPct.toFixed(3)}%"
           ${canClick ? `data-act="enter_node" data-id="${n.id}"` : 'tabindex="-1"'}
           data-tip-t="${tipTitle}"
@@ -1190,18 +1237,20 @@ const UI = (() => {
           data-tip-b="${tipBody}">
           ${innerContent}
           ${statusBadge}
-          <span class="map-node-lbl">${n.type === 'boss' ? bossShort : names[n.type]}</span>
         </button>`;
     }).join('');
 
     return `
-      <div class="map-inner">
-        <svg class="map-svg" viewBox="0 0 ${VB_W} ${VB_H}" preserveAspectRatio="none">
-          ${svgGuides}
-          ${svgEdges}
-        </svg>
-        ${floorRailHtml}
-        ${nodesHtml}
+      <div class="map-scroll-sheet">
+        <div class="map-scroll-ornament top">✦ 星 域 航 图 · ACT ${map.act} ✦</div>
+        <div class="map-inner">
+          <svg class="map-svg" viewBox="0 0 ${VB_W} ${VB_H}" preserveAspectRatio="none">
+            ${svgEdges}
+          </svg>
+          ${floorRailHtml}
+          ${nodesHtml}
+        </div>
+        <div class="map-scroll-ornament bottom">▲ 向上攀登尖塔 · 拖动或滚轮浏览航线 ▲</div>
       </div>`;
   }
 
@@ -1309,11 +1358,26 @@ const UI = (() => {
     const bossIntel = (bossTid && BOSS_INTEL[bossTid]) || '';
     const bossShort = bossTpl ? bossTpl.name.replace(/\s*\[.*?\]/, '') : '位面首领';
 
+    const legendItems = [
+      { type: 'monster', label: '遭遇战', sub: '常规敌机' },
+      { type: 'elite', label: '精英守卫', sub: '必掉遗物' },
+      { type: 'event', label: '星海奇遇', sub: '随机事件' },
+      { type: 'shop', label: '银河黑市', sub: '购牌删牌' },
+      { type: 'rest', label: '星港休整', sub: '回血/锻造' },
+      { type: 'chest', label: '星海宝箱', sub: '免费遗物' },
+    ];
+
     return `
       <div class="map-screen">
-        <div class="map-viewport" id="map-scroll-box">
-          <button class="map-scout-tip" data-act="open_boss_intel" title="点击查看本幕位面首领详细情报">🗺 悬停节点预览完整航线 · 👑 本幕首领：${bossShort}（点看情报）</button>
-          ${renderMapContent(run.map, true)}
+        <div class="map-stage-wrap">
+          <div class="map-viewport" id="map-scroll-box">
+            ${renderMapContent(run.map, true)}
+          </div>
+          <div class="map-float-ctrls">
+            <button class="map-jump-btn" data-act="map_jump_boss" title="滚动到顶层查看首领与终段航线">👑 顶层首领</button>
+            <button class="map-jump-btn" data-act="map_jump_here" title="回到当前可选楼层">📍 当前层</button>
+            <button class="map-jump-btn" data-act="open_boss_intel" title="查看本幕位面首领详细机制">📋 首领情报</button>
+          </div>
         </div>
         <aside class="map-sidebar">
           <div class="map-act-title">${info.name}</div>
@@ -1332,25 +1396,27 @@ const UI = (() => {
               </div>
             </div>` : ''}
           <p style="font-size:11.5px;color:#cdd4f4;line-height:1.45">${info.desc}</p>
-          <div class="map-legend">
-            <div class="map-legend-item">⚔ 遭遇战</div>
-            <div class="map-legend-item">☠ 精英(掉遗物)</div>
-            <div class="map-legend-item">? 星海奇遇</div>
-            <div class="map-legend-item">💎 银河黑市</div>
-            <div class="map-legend-item">🔥 休整/锻造</div>
-            <div class="map-legend-item">🎁 宝箱遗物</div>
-            <div class="map-legend-item" style="grid-column:span 2">👑 第 ${run.act * 10} 层位面首领（掉落金卡+Boss遗物）</div>
+          <div class="map-legend-wrap">
+            <div class="map-legend-head">🗺 图例筛选（悬停/点击高亮同类房间）</div>
+            <div class="map-legend">
+              ${legendItems.map(it => `
+                <button type="button" class="map-legend-item type-${it.type} ${pinnedLegendType===it.type?'active':''}"
+                  data-act="toggle_legend" data-id="${it.type}" data-legend-type="${it.type}">
+                  <span class="mli-ico">${MAP_SVG_ICONS[it.type]}</span>
+                  <span class="mli-txt"><b>${it.label}</b><small>${it.sub}</small></span>
+                </button>`).join('')}
+            </div>
           </div>
           <div class="dossier-box">
             <div class="dossier-box-head"><span>📊 本局进度</span></div>
             <div class="dossier-box-body">
               <div>已探索：${run.floor} 层 · 击败精英：${run.stats.elitesSlain}</div>
               <div>牌库规模：${run.deck.length} 张（升级 ${run.deck.filter(c=>c.upgraded).length} 张）</div>
-              <div>星核遗物：${run.relics.length} 件</div>
+              <div>星核遗物：${run.relics.length} 件${run.hextechs?.length ? ` · 海克斯：${run.hextechs.length} 枚` : ''}</div>
             </div>
           </div>
-          <div style="font-size:11px;color:var(--gold);line-height:1.4">
-            💡 点击金色脉冲高亮节点即可推进！所有进度自动云端保存。
+          <div style="font-size:11px;color:var(--gold);line-height:1.42">
+            💡 拖动星图或滚轮浏览全塔；悬停任意节点点亮前方航线；点击金色脉冲图标即可出击！
           </div>
         </aside>
       </div>`;
@@ -1468,7 +1534,7 @@ const UI = (() => {
       else if (e.phase === 1) specBadge = `<div class="enemy-special-badge">✦ 一阶段（拥有觉醒复活）</div>`;
       else if (e.phase === 2) specBadge = `<div class="enemy-special-badge" style="color:#ff6b7a">🔥 二阶段·星神觉醒</div>`;
       if (e.prismaticResonance > 0) {
-        specBadge += `<div class="enemy-special-badge hx-res-badge" data-tip-t="🌈 棱彩海克斯共鸣" data-tip-b="因你持有 ${e.prismaticResonance} 枚棱彩海克斯，该强敌最大生命提升 +${e.prismaticResonance * 12}%！">🌈 棱彩共鸣 +${e.prismaticResonance * 12}%HP</div>`;
+        specBadge += `<div class="enemy-special-badge hx-res-badge" data-tip-t="🌈 棱彩海克斯共鸣" data-tip-b="因你持有 ${e.prismaticResonance} 枚棱彩海克斯，该强敌最大生命提升 +${e.prismaticResonance * 15}%！">🌈 棱彩共鸣 +${e.prismaticResonance * 15}%HP</div>`;
       }
       const eDelay = (enemyFloatDelay - eIdx * 0.45).toFixed(3);
 
@@ -2161,7 +2227,9 @@ const UI = (() => {
     cancelPointerDrag();
     hoveredHandIdx = -1;
     hoveredMapNodeId = null;
+    hoveredLegendType = null;
     const st = Engine.state;
+    if (st.screen !== 'map') pinnedLegendType = null;
     if (st.screen !== 'combat') {
       beams.length = 0;
       particles.length = 0;
@@ -2215,14 +2283,20 @@ const UI = (() => {
       }
     }
 
-    // Auto-scroll map to reachable node comfortably in lower view
-    if (st.screen === 'map') {
-      const box = document.getElementById('map-scroll-box');
-      const reachEl = box && box.querySelector('.map-node.reachable');
+    // Auto-scroll map to reachable node comfortably in lower view (works for main map & map_peek modal!)
+    if (st.screen === 'map' || (activeModal && activeModal.type === 'map_peek')) {
+      const box = st.screen === 'map'
+        ? document.getElementById('map-scroll-box')
+        : document.querySelector('.modal-backdrop .modal-body');
+      const reachEl = box && (box.querySelector('.map-node.reachable') || box.querySelector('.map-node.peek-next') || box.querySelector('.map-node.current'));
       if (box && reachEl) {
-        const targetY = reachEl.offsetTop - box.clientHeight * 0.78;
+        const boxRect = box.getBoundingClientRect();
+        const rRect = reachEl.getBoundingClientRect();
+        const relTop = (rRect.top - boxRect.top) + box.scrollTop;
+        const targetY = relTop - box.clientHeight * 0.76;
         box.scrollTop = Math.max(0, targetY);
       }
+      if (pinnedLegendType) updateMapLegendHighlight();
     } else if (st.screen === 'combat') {
       updateTargetHoverPreview();
     }
@@ -2328,7 +2402,34 @@ const UI = (() => {
         case 'toggle_mute': AudioSFX.toggleMute(); render(); break;
         case 'toggle_speed': Engine.toggleFastMode(); break;
         case 'toggle_log': logDrawerOpen = !logDrawerOpen; AudioSFX.click(); render(); break;
-        case 'enter_node': Engine.enterMapNode(id); break;
+        case 'enter_node':
+          pinnedLegendType = null;
+          hoveredLegendType = null;
+          Engine.enterMapNode(id);
+          break;
+        case 'toggle_legend':
+          pinnedLegendType = (pinnedLegendType === id ? null : id);
+          AudioSFX.click();
+          updateMapLegendHighlight();
+          break;
+        case 'map_jump_boss': {
+          const box = document.getElementById('map-scroll-box');
+          if (box) box.scrollTo({ top: 0, behavior: 'smooth' });
+          AudioSFX.click();
+          break;
+        }
+        case 'map_jump_here': {
+          const box = document.getElementById('map-scroll-box');
+          const reachEl = box && (box.querySelector('.map-node.reachable') || box.querySelector('.map-node.current'));
+          if (box && reachEl) {
+            const boxRect = box.getBoundingClientRect();
+            const rRect = reachEl.getBoundingClientRect();
+            const relTop = (rRect.top - boxRect.top) + box.scrollTop;
+            box.scrollTo({ top: Math.max(0, relTop - box.clientHeight * 0.76), behavior: 'smooth' });
+          }
+          AudioSFX.click();
+          break;
+        }
         case 'click_hand': {
           pendingPotionSlot = -1;
           const cb = Engine.state.combat;
@@ -2469,10 +2570,19 @@ const UI = (() => {
       }
     });
 
-    // Smooth Pointer-Event Card Drag-and-Drop (Mouse + Touch, zero native ghost/cursor glitches)
+    // Smooth Pointer-Event Card Drag-and-Drop & Authentic StS Map Click-Drag Panning
     app.addEventListener('pointerdown', (ev) => {
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
       const st = Engine.state;
+      // Map click-and-drag scroll panning (mouse only; touch already scrolls natively!)
+      if (ev.pointerType === 'mouse' && !ev.target.closest('.map-node.reachable') && !ev.target.closest('button')) {
+        const mapBox = ev.target.closest('#map-scroll-box');
+        if (mapBox) {
+          mapPanState = { box: mapBox, startY: ev.clientY, startScroll: mapBox.scrollTop, moved: false };
+          mapBox.classList.add('is-panning');
+          return;
+        }
+      }
       if (st.screen !== 'combat' || !st.combat || st.combat.phase !== 'player' || activeModal || st.picker) return;
       const cardEl = ev.target.closest('.hand-fan .game-card.playable[data-act="click_hand"]');
       if (!cardEl) return;
@@ -2509,6 +2619,12 @@ const UI = (() => {
 
     window.addEventListener('pointermove', (ev) => {
       pointerPos = { x: ev.clientX, y: ev.clientY };
+      if (mapPanState) {
+        const dy = ev.clientY - mapPanState.startY;
+        if (Math.abs(dy) > 4) mapPanState.moved = true;
+        mapPanState.box.scrollTop = mapPanState.startScroll - dy;
+        return;
+      }
       if (!dragState || ev.pointerId !== dragState.pointerId) return;
       const dx = ev.clientX - dragState.startX;
       const dy = ev.clientY - dragState.startY;
@@ -2605,6 +2721,14 @@ const UI = (() => {
     });
 
     window.addEventListener('pointerup', (ev) => {
+      if (mapPanState) {
+        mapPanState.box.classList.remove('is-panning');
+        if (mapPanState.moved) {
+          suppressNextClick = true;
+          requestAnimationFrame(() => { suppressNextClick = false; });
+        }
+        mapPanState = null;
+      }
       if (!dragState || ev.pointerId !== dragState.pointerId) return;
       const ds = dragState;
       if (!ds.active) {
@@ -2673,6 +2797,11 @@ const UI = (() => {
           updateMapHoverPreview();
         }
       }
+      const legItem = ev.target.closest('.map-legend-item[data-legend-type]');
+      if (legItem && hoveredLegendType !== legItem.dataset.legendType) {
+        hoveredLegendType = legItem.dataset.legendType;
+        updateMapLegendHighlight();
+      }
       const card = ev.target.closest('.hand-fan .game-card');
       if (card) {
         if (!ev.relatedTarget || !card.contains(ev.relatedTarget)) AudioSFX.hover();
@@ -2703,6 +2832,13 @@ const UI = (() => {
         if (hoveredMapNodeId === mapNode.dataset.nodeId) {
           hoveredMapNodeId = null;
           updateMapHoverPreview();
+        }
+      }
+      const legItem = ev.target.closest('.map-legend-item[data-legend-type]');
+      if (legItem && (!ev.relatedTarget || !legItem.contains(ev.relatedTarget))) {
+        if (hoveredLegendType === legItem.dataset.legendType) {
+          hoveredLegendType = null;
+          updateMapLegendHighlight();
         }
       }
       const card = ev.target.closest('.hand-fan .game-card');

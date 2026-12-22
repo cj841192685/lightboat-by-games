@@ -54,7 +54,7 @@ const PILOTS = [
   },
   {
     id: 6, slug: 'balier', name: '巴利尔', title: '蛮牛壁垒', zodiac: '金牛座',
-    classId: 'ironclad', maxHp: 88, gold: 99, accent: '#2dd4bf',
+    classId: 'ironclad', maxHp: 86, gold: 99, accent: '#2dd4bf',
     portrait: './assets/pilots/pilot_6.png', zodiacIcon: './assets/zodiac/zodiac_6.png',
     lore: '金牛座守卫，最受士兵爱戴的星盟将军，稳重可靠，数次孤身一人断后，掩护大军撤退。',
     relicId: 'pilot_balier',
@@ -64,7 +64,7 @@ const PILOTS = [
   },
   {
     id: 5, slug: 'brad', name: '布莱德', title: '充能火花', zodiac: '白羊座',
-    classId: 'ironclad', maxHp: 78, gold: 99, accent: '#fb923c',
+    classId: 'ironclad', maxHp: 80, gold: 99, accent: '#fb923c',
     portrait: './assets/pilots/pilot_5.png', zodiacIcon: './assets/zodiac/zodiac_5.png',
     lore: '白羊座守卫，冲动狂放的星盟先锋，从不把任何人放在眼里。',
     relicId: 'pilot_brad',
@@ -174,7 +174,7 @@ const PILOTS = [
     portrait: './assets/pilots/pilot_40.png', zodiacIcon: './assets/zodiac/zodiac_40.png',
     lore: '克拉克的妹妹，柔弱害羞，从小就与哥哥相依为命，视摩根为父亲，在星盟中有着“铃兰公主”的美名。',
     relicId: 'pilot_elena',
-    starterDeck: ['wt_strike','wt_strike','wt_strike','wt_strike','wt_defend','wt_defend','wt_defend','wt_defend','wt_vigilance','sig_elena'],
+    starterDeck: ['wt_strike','wt_strike','wt_strike','wt_defend','wt_defend','wt_defend','wt_defend','wt_vigilance','wt_emptyfist','sig_elena'],
     sigCard: 'sig_elena',
     playstyle: '自带月盈奇迹 + 切换姿态回血且溢出治疗转双倍护盾，攻守一体的姿态舞者。'
   },
@@ -184,7 +184,7 @@ const PILOTS = [
     portrait: './assets/pilots/pilot_2.png', zodiacIcon: './assets/zodiac/zodiac_2.png',
     lore: '银河之心海盗团团长，傲娇叛逆，少女时就从豪门出走，星际间到处流传着她的故事。',
     relicId: 'pilot_victoria',
-    starterDeck: ['wt_strike','wt_strike','wt_strike','wt_strike','wt_defend','wt_defend','wt_defend','wt_defend','wt_eruption','sig_victoria'],
+    starterDeck: ['wt_strike','wt_strike','wt_strike','wt_defend','wt_defend','wt_defend','wt_defend','wt_eruption','wt_vigilance','sig_victoria'],
     sigCard: 'sig_victoria',
     playstyle: '150高额启动星币 + 战利品+35%金币 + 财富转化火力，黑市扫货暴富流！'
   }
@@ -192,20 +192,20 @@ const PILOTS = [
 
 const RELICS = {
   // ---- 14 Pilot Starters ----
-  pilot_roy:      { id:'pilot_roy', name:'希望之光', tier:'starter', icon:'🌟', desc:'战斗结束回复 6 HP。每第 3 回合开始随机临时升级 1 张手牌。' },
-  pilot_balier:   { id:'pilot_balier', name:'蛮牛壁垒', tier:'starter', icon:'🛡', desc:'每场战斗开始获得 12 护盾与 3 层金属化（回合末+3盾）。' },
+  pilot_roy:      { id:'pilot_roy', name:'希望之光', tier:'starter', icon:'🌟', desc:'战斗结束回复 6 HP。第 1 回合及此后每第 2 回合开始随机临时升级 1 张手牌。' },
+  pilot_balier:   { id:'pilot_balier', name:'蛮牛壁垒', tier:'starter', icon:'🛡', desc:'每场战斗开始获得 10 护盾与 2 层金属化（回合末+2盾）。' },
   pilot_brad:     { id:'pilot_brad', name:'充能火花', tier:'starter', icon:'🔥', desc:'战斗开始获得 +2 火力。具有「消耗」词条的攻击牌额外造成 +4 伤害。' },
   pilot_clark:    { id:'pilot_clark', name:'灰烬重燃', tier:'starter', icon:'💀', desc:'每消耗 1 张牌获得 3 护盾。每局首次致命伤时免死并回复至 25% HP、获得 +3 火力。' },
   pilot_lia:      { id:'pilot_lia', name:'星辰守护', tier:'starter', icon:'💠', desc:'每场战斗首回合额外抽 2 张牌。单回合每打出 3 张技能牌获得 6 护盾。' },
-  pilot_mirna:    { id:'pilot_mirna', name:'战火熄灭', tier:'starter', icon:'🦂', desc:'每场战斗开始对全体敌人施加 2 层虚弱与 3 层腐蚀。' },
+  pilot_mirna:    { id:'pilot_mirna', name:'战火熄灭', tier:'starter', icon:'🦂', desc:'每场战斗开始对全体敌人施加 1 层虚弱与 3 层腐蚀。' },
   pilot_rosina:   { id:'pilot_rosina', name:'同步本能', tier:'starter', icon:'♊', desc:'每回合首次主动弃牌时，额外抽 1 张牌并获得 1 点能量。' },
-  pilot_mar:      { id:'pilot_mar', name:'杀意领域', tier:'starter', icon:'🩸', desc:'单回合打出第 4 张牌起，本回合获得 +3 临时火力并生成 1 张「脉冲飞刃」。' },
-  pilot_natalie:  { id:'pilot_natalie', name:'能量倾泻', tier:'starter', icon:'⚡', desc:'战斗开始生成 1 枚闪电僚机。每累计激发 3 次僚机，获得 +1 能量并抽 1 牌。' },
+  pilot_mar:      { id:'pilot_mar', name:'杀意领域', tier:'starter', icon:'🩸', desc:'单回合打出第 4 张牌起，本回合获得 +2 临时火力并生成 1 张「脉冲飞刃」。' },
+  pilot_natalie:  { id:'pilot_natalie', name:'能量倾泻', tier:'starter', icon:'⚡', desc:'战斗开始生成 1 枚闪电僚机。每累计激发 2 次僚机，获得 +1 能量并抽 1 牌。' },
   pilot_tardis:   { id:'pilot_tardis', name:'连环爆破', tier:'starter', icon:'💥', desc:'战斗开始生成 1 暗影与 1 寒冰僚机。每次激发僚机额外对全体敌人造成 4 伤害。' },
   pilot_debbie:   { id:'pilot_debbie', name:'质能转化', tier:'starter', icon:'🧬', desc:'战斗开始获得 +1 聚焦。回合结束若有剩余能量，每点转化为 1 随机僚机与 4 护盾。' },
   pilot_luoji:    { id:'pilot_luoji', name:'执剑威慑', tier:'starter', icon:'⚔', desc:'战斗开始获得 3 点威慑值。每打出 1 张技能牌获得 +1 威慑值（满10进入执剑神性）。' },
   pilot_elena:    { id:'pilot_elena', name:'芳华新生', tier:'starter', icon:'🌸', desc:'开局手牌加入1张0费保留「月盈奇迹」。每回合首次切换姿态回 3 HP，溢出治疗转双倍护盾。' },
-  pilot_victoria: { id:'pilot_victoria', name:'点石成金', tier:'starter', icon:'👑', desc:'战斗金币奖励 +35%。战斗开始时，每持有 120 星币便获得 +1 火力（最多 +4）。' },
+  pilot_victoria: { id:'pilot_victoria', name:'点石成金', tier:'starter', icon:'👑', desc:'战斗金币奖励 +35%。本局每累计获得 180 星币，战斗开场永久获得 +1 火力（最多 +4，消费不掉落）。' },
 
   // ---- Common / Uncommon / Rare / Shop Relics ----
   vajra:          { id:'vajra', name:'金刚星核', tier:'common', icon:'🔺', desc:'每场战斗开始获得 +1 火力。' },

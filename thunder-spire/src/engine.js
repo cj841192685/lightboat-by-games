@@ -71,14 +71,15 @@ const Engine = (() => {
   }
 
   function pickWeightedHextech(tier, excludeIds, classId) {
-    const cands = Object.values(HEXTECH_AUGMENTS).filter(a => a.tier === tier && !excludeIds.has(a.id));
+    const cands = Object.values(HEXTECH_AUGMENTS).filter(a => {
+      if (a.tier !== tier || excludeIds.has(a.id)) return false;
+      if (a.classBias && a.classBias !== classId) return false;
+      return true;
+    });
     if (!cands.length) return null;
     const weighted = [];
     for (const a of cands) {
-      let w = 10;
-      if (a.classBias) {
-        w = a.classBias === classId ? 24 : 3;
-      }
+      const w = a.classBias === classId ? 22 : 10;
       weighted.push({ item: a, w });
     }
     const totalW = weighted.reduce((s, x) => s + x.w, 0);
@@ -174,10 +175,15 @@ const Engine = (() => {
       gainMaxHp(run.relics.length * 2);
     } else if (hid === 'hx_s_windfall') {
       gainGold(110);
+      grantRandomPotion();
+    } else if (hid === 'hx_s_smart_shop') {
+      gainGold(40);
     } else if (hid === 'hx_s_item_bag') {
       grantRandomRelic(['common']);
       grantRandomPotion();
     } else if (hid === 'hx_g_compound') {
+      gainGold(80);
+    } else if (hid === 'hx_g_golden_ticket') {
       gainGold(80);
     } else if (hid === 'hx_g_smithy') {
       upgradeRandomDeckCard();
@@ -187,13 +193,14 @@ const Engine = (() => {
       run.deck.forEach(c => { if (CARDS[c.id] && CARDS[c.id].up) c.upgraded = true; });
       AudioSFX.upgrade();
     } else if (hid === 'hx_p_cruel_pact') {
-      const costHp = Math.max(1, Math.round(run.hp * 0.15));
+      const costHp = Math.max(1, Math.round(run.maxHp * 0.20));
       damageOutCombat(costHp);
-      grantRandomRelic(['rare', 'uncommon']);
-      grantRandomRelic(['rare', 'uncommon']);
-      gainGold(150);
+      grantRandomRelic(['rare']);
+      grantRandomRelic(['uncommon']);
+      gainGold(120);
     } else if (hid === 'hx_p_prism_ticket') {
-      gainGold(220);
+      gainGold(200);
+      grantRandomRelic(['uncommon', 'rare']);
     } else if (hid === 'hx_p_pandora_relics') {
       grantRandomRelic(['rare']);
       grantRandomRelic(['uncommon', 'rare']);
@@ -316,8 +323,8 @@ const Engine = (() => {
         } else if (r === 8) {
           n.type = 'rest';
         } else if (r === 1) {
-          // Floor 2: healthy ~58% Monster / ~42% Event split for early card drafting
-          n.type = Math.random() < 0.42 ? 'event' : 'monster';
+          // Floor 2: healthy ~75% Monster / ~25% Event split so players draft core cards before elites & boss
+          n.type = Math.random() < 0.25 ? 'event' : 'monster';
         } else {
           const prevTypes = new Set();
           grid[r - 1].forEach(pn => { if (pn.next.includes(n.id)) prevTypes.add(pn.type); });
@@ -327,14 +334,14 @@ const Engine = (() => {
           if (r >= 3 && r <= 7 && eliteCount < 3 && !prevTypes.has('elite') && roll < (acc += eliteChance)) {
             n.type = 'elite';
             eliteCount++;
-          } else if (r >= 2 && r <= 7 && shopCount < 2 && !prevTypes.has('shop') && !rowTypes.has('shop') && roll < (acc += 0.13)) {
+          } else if (r >= 2 && r <= 7 && shopCount < 2 && !prevTypes.has('shop') && !rowTypes.has('shop') && roll < (acc += 0.16)) {
             n.type = 'shop';
             shopCount++;
           } else if (r >= 3 && r <= 6 && midRestCount < 2 && !prevTypes.has('rest') && !rowTypes.has('rest') && roll < (acc += 0.13)) {
             // Never place rest on row 7 (since row 8 is guaranteed Pre-Boss Rest!)
             n.type = 'rest';
             midRestCount++;
-          } else if (roll < acc + (prevTypes.has('event') ? 0.18 : 0.30)) {
+          } else if (roll < acc + (prevTypes.has('event') ? 0.08 : 0.22)) {
             n.type = 'event';
           } else {
             n.type = 'monster';
@@ -343,7 +350,7 @@ const Engine = (() => {
       }
     }
 
-    // Guarantee at least 2 elites and 1 shop per act
+    // Guarantee at least 2 elites and 2 well-spaced shops per act
     const actNodes = [];
     for (let r = 0; r < 9; r++) grid[r].forEach(n => { if (n.active) actNodes.push(n); });
     if (actNodes.filter(n => n.type === 'elite').length < 2) {
@@ -353,9 +360,14 @@ const Engine = (() => {
         cand.type = 'elite';
       }
     }
-    if (!actNodes.some(n => n.type === 'shop')) {
-      const cand = actNodes.find(n => (n.row === 3 || n.row === 6 || n.row === 2) && n.type !== 'elite');
-      if (cand) cand.type = 'shop';
+    if (actNodes.filter(n => n.type === 'shop').length < 2) {
+      const shopRows = new Set(actNodes.filter(n => n.type === 'shop').map(n => n.row));
+      const cands = actNodes.filter(n => (n.row === 3 || n.row === 6 || n.row === 2 || n.row === 7) && n.type !== 'elite' && n.type !== 'shop' && n.type !== 'rest' && !shopRows.has(n.row));
+      for (const cand of cands) {
+        if (actNodes.filter(n => n.type === 'shop').length >= 2) break;
+        cand.type = 'shop';
+        shopRows.add(cand.row);
+      }
     }
 
     const effAct = ((act - 1) % 3) + 1;
@@ -378,7 +390,7 @@ const Engine = (() => {
       { id: 'maxhp', icon: '💚', title: '舰体扩容', tag: '稳健开局', tone: 'good', desc: '永久 +7 最大生命值并立即回复 7 HP。' },
       { id: 'gold', icon: '◈', title: '银河军费', tag: '黑市扫货', tone: 'gold', desc: '立即获得 +100 星币，抢先在银河黑市构筑核心牌组！' },
       { id: 'smith', icon: '⚒️', title: '精炼起手', tag: '精准强化', tone: 'primary', desc: '从初始牌库任选 1 张卡牌永久升级为 + 版本。' },
-      { id: 'relic', icon: '☠', title: '星核豪赌', tag: '高危高回报', tone: 'risk', desc: '承受 12 点装甲损毁，随机获得 1 件非普通或稀有星核遗物！' },
+      { id: 'relic', icon: '☠', title: '星核豪赌', tag: '高危高回报', tone: 'risk', desc: '承受 14 点装甲损毁，随机获得 1 件非普通或稀有星核遗物！' },
     ];
   }
 
@@ -433,7 +445,7 @@ const Engine = (() => {
       return;
     }
     if (opt.id === 'relic') {
-      damageOutCombat(12);
+      damageOutCombat(14);
       grantRandomRelic(['uncommon', 'rare']);
       complete();
       return;
@@ -570,7 +582,7 @@ const Engine = (() => {
     if (hasHextech('hx_s_metabolic')) {
       state.run.hp = Math.min(state.run.maxHp, state.run.hp + 2);
     }
-    if (hasHextech('hx_p_march')) {
+    if (hasHextech('hx_p_march') && state.run.floor % 2 === 0) {
       state.run.maxHp += 2;
       state.run.hp = Math.min(state.run.maxHp, state.run.hp + 2);
       upgradeRandomDeckCard();
@@ -732,7 +744,7 @@ const Engine = (() => {
   // =========================================================================
   function startCombat(kind, forcedGroup = null) {
     const run = state.run;
-    const enemies = spawnEncounterEnemies(run.act, kind, run.floor, run.ascension, forcedGroup);
+    const enemies = spawnEncounterEnemies(run.act, kind, run.floor, run.ascension, forcedGroup, !!run.hextechEnabled);
     const combatDeck = run.deck.map(c => ({ ...c, tempZero: false, combatZero: false, decay: 0, retainBonus: 0 }));
 
     // Innate cards move to top of draw pile
@@ -747,12 +759,12 @@ const Engine = (() => {
 
     const hasEnergyBossRelic = hasRelic('boss_overdrive') || hasRelic('boss_coffee') || hasRelic('boss_sozu') || hasRelic('boss_philo');
     const lastStandHx = getHextech('hx_g_last_stand');
-    const baseEnergy = 3 + (hasEnergyBossRelic ? 1 : 0) + (hasHextech('hx_p_urf') ? 1 : 0) + (lastStandHx && lastStandHx.used ? 1 : 0);
+    const baseEnergy = 3 + (hasEnergyBossRelic ? 1 : 0) + (hasHextech('hx_p_urf') ? 1 : 0);
 
-    // Prismatic Resonance: Elites & Bosses resonate with +12% HP per Prismatic Augment owned!
+    // Prismatic Resonance: Elites & Bosses resonate with +15% HP per Prismatic Augment owned!
     const prismCnt = countHextechTier('prismatic');
     if (prismCnt > 0 && (kind === 'elite' || kind === 'boss')) {
-      const mult = 1 + prismCnt * 0.12;
+      const mult = 1 + prismCnt * 0.15;
       enemies.forEach(e => {
         e.maxHp = Math.round(e.maxHp * mult);
         e.hp = e.maxHp;
@@ -782,6 +794,7 @@ const Engine = (() => {
       selectedCardIndex: -1,
       actingEnemyUid: null,
       cardsPlayedTurn: 0,
+      cardsPlayedCombat: 0,
       attacksPlayedTurn: 0,
       skillsPlayedTurn: 0,
       damageDealtTurn: 0,
@@ -791,6 +804,7 @@ const Engine = (() => {
       discardedThisTurn: false,
       stanceSwitchedThisTurn: false,
       watcherHxDrawsTurn: 0,
+      silentHxPoisonTurn: 0,
       doubleTroubleUsed: false,
       axiomUsedTurn: false,
       carryBattery: false,
@@ -808,12 +822,12 @@ const Engine = (() => {
 
     // ---- Start-of-Combat Relics ----
     if (hasRelic('pilot_balier')) {
-      cb.block += 12;
-      cb.playerStatus.metallicize = (cb.playerStatus.metallicize || 0) + 3;
+      cb.block += 10;
+      cb.playerStatus.metallicize = (cb.playerStatus.metallicize || 0) + 2;
     }
     if (hasRelic('pilot_brad')) cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
     if (hasRelic('pilot_mirna')) {
-      enemies.forEach(e => { applyEnemyDebuff(e, 'weak', 2); applyEnemyDebuff(e, 'poison', 3); });
+      enemies.forEach(e => { applyEnemyDebuff(e, 'weak', 1); applyEnemyDebuff(e, 'poison', 3); });
     }
     if (hasRelic('pilot_natalie')) channelOrb('lightning');
     if (hasRelic('pilot_tardis')) { channelOrb('dark'); channelOrb('frost'); }
@@ -821,7 +835,8 @@ const Engine = (() => {
     if (hasRelic('pilot_luoji')) cb.mantra = 3;
     if (hasRelic('pilot_elena')) addTempCardToHand('wt_miracle', 1);
     if (hasRelic('pilot_victoria')) {
-      const bonus = Math.min(4, Math.floor(run.gold / 120));
+      const earned = Math.max(run.gold, run.stats?.goldEarned || 0);
+      const bonus = Math.min(4, Math.floor(earned / 180));
       if (bonus > 0) cb.playerStatus.str = (cb.playerStatus.str || 0) + bonus;
     }
 
@@ -847,19 +862,19 @@ const Engine = (() => {
       cel1.overflowBlock = 0;
     }
     if (lastStandHx && lastStandHx.used) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
-      cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 3;
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
+      cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 2;
     }
     if (hasHextech('hx_g_class_defect')) {
       if (cb.orbSlots < 1) cb.orbSlots = 3;
-      cb.playerStatus.focus = (cb.playerStatus.focus || 0) + 2;
+      cb.playerStatus.focus = (cb.playerStatus.focus || 0) + 1;
       channelOrb('frost');
     }
     if (hasHextech('hx_p_cruel_pact')) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 4;
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
     }
     if (hasHextech('hx_p_march')) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + (1 + Math.floor(run.floor / 4));
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + (1 + Math.floor(run.floor / 6));
     }
     if (hasHextech('hx_p_echo_matrix')) {
       cb.playerStatus.echoForm = (cb.playerStatus.echoForm || 0) + 1;
@@ -871,7 +886,7 @@ const Engine = (() => {
       cb.playerStatus.barricade = (cb.playerStatus.barricade || 0) + 1;
     }
     if (hasHextech('hx_p_divine_oracle')) {
-      cb.mantra = (cb.mantra || 0) + 6;
+      cb.mantra = (cb.mantra || 0) + 4;
     }
 
     state.screen = 'combat';
@@ -903,6 +918,7 @@ const Engine = (() => {
     cb.discardedThisTurn = false;
     cb.stanceSwitchedThisTurn = false;
     cb.watcherHxDrawsTurn = 0;
+    cb.silentHxPoisonTurn = 0;
     cb.doubleTroubleUsed = false;
     cb.axiomUsedTurn = false;
     cb.playerStatus.noDraw = 0;
@@ -924,14 +940,16 @@ const Engine = (() => {
         cb.block = 0;
       }
     }
-    if (hasHextech('hx_g_class_iron') && cb.block > 0) {
-      gainBlockRaw(4);
-    }
 
     // Energy
     const keepEnergy = hasRelic('ice_cream') ? cb.energy : 0;
     cb.energy = keepEnergy + cb.baseEnergy;
     if (cb.turn === 1 && hasRelic('lantern')) cb.energy += 1;
+    if (cb.turn === 1 && hasHextech('hx_g_binary')) cb.energy += 1;
+    if (cb.turn % 3 === 1 && hasHextech('hx_s_thrill') && cb.enemies.length === 1) {
+      cb.energy += 1;
+      combatLog('🎯 狩猎律动（单挑锁定）：触发 +1 能量并抽 1 牌！');
+    }
     if (hasHextech('hx_g_battery')) {
       if (cb.turn === 1) {
         cb.energy += 2;
@@ -957,14 +975,14 @@ const Engine = (() => {
     // Start-of-turn relics, Hextechs & powers
     if (cb.turn === 2 && hasRelic('horn_cleat')) gainBlockRaw(14);
     if (cb.turn === 3 && hasHextech('hx_s_second_wind')) {
-      healInCombat(8);
+      healInCombat(5);
       cb.energy += 1;
-      combatLog('🍃 复苏之风触发！恢复 8 HP 并获得 +1 能量！');
+      combatLog('🍃 复苏之风触发！恢复 5 HP 并获得 +1 能量！');
     }
     if (cb.turn === 4 && hasHextech('hx_s_ascension1')) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
-      cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 3;
-      combatLog('🚀 飞升协议启动！获得 +3 火力与 +3 机动！');
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
+      cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 2;
+      combatLog('🚀 飞升协议启动！获得 +2 火力与 +2 机动！');
     }
     if (cb.playerStatus.demonForm > 0) cb.playerStatus.str = (cb.playerStatus.str || 0) + cb.playerStatus.demonForm;
     if (cb.playerStatus.fumes > 0) aliveEnemies().forEach(e => applyEnemyDebuff(e, 'poison', cb.playerStatus.fumes));
@@ -974,8 +992,8 @@ const Engine = (() => {
       aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 3, '⏳'));
     }
     if (cb.turn === 1 && hasHextech('hx_p_glass_cannon')) {
-      combatLog('☄️ 超新星重炮轨道齐射！对全体敌机造成 15 点轰炸伤害！');
-      aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 15, '☄️'));
+      combatLog('☄️ 超新星重炮轨道齐射！对全体敌机造成 14 点轰炸伤害！');
+      aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 14, '☄️'));
     }
 
     // Roll enemy intents for this turn
@@ -989,8 +1007,9 @@ const Engine = (() => {
     if (cb.turn === 1 && hasRelic('pilot_lia')) drawN += 2;
     if (cb.turn === 1 && hasRelic('bag_prep')) drawN += 2;
     if (cb.turn === 1 && hasHextech('hx_s_metabolic')) drawN += 1;
+    if (cb.turn % 3 === 1 && hasHextech('hx_s_thrill') && cb.enemies.length === 1) drawN += 1;
+    if (cb.turn === 1 && hasHextech('hx_p_level_up')) drawN += 1;
     if (cb.turn === 1 && hasHextech('hx_p_think_fast')) drawN += 2;
-    if (hasHextech('hx_p_urf')) drawN += 1;
     if (hasRelic('boss_snecko')) drawN += 2;
     if (cb.playerStatus.drawNext > 0) {
       drawN += cb.playerStatus.drawNext;
@@ -1001,27 +1020,40 @@ const Engine = (() => {
       drawCards(drawN);
       if (cb.turn === 1 && hasHextech('hx_s_prep')) {
         upgradeRandomHandCard(2);
-        combatLog('🔧 战备整训：手牌中 2 张牌本场临时升级为 +！');
+        gainBlockRaw(5);
+        combatLog('🔧 战备整训：手牌中 2 张牌临时升级为 +，并获得 5 护盾！');
       }
       if (cb.turn === 1 && hasHextech('hx_g_binary')) {
         const rarePool = getClassRewardPool(state.run.classId).rare;
         const cid = rarePool[Math.floor(Math.random() * rarePool.length)];
-        addTempCardToHand(cid, 1, true);
-        combatLog(`📡 二进制空投：免费获得 0 费稀有金卡【${CARDS[cid].name}】！`);
+        addTempCardToHand(cid, 1, true, true);
+        combatLog(`📡 二进制空投：免费获得 0 费升级金卡【${CARDS[cid].name}+】！`);
+      }
+      if (cb.turn === 1 && hasHextech('hx_g_class_iron')) {
+        gainBlockRaw(4);
+        addTempCardToHand('ic_truegrit', 1, true, false);
+        combatLog('🌋 铁壁过载：获得 4 护盾并空投 0 费「钢铁毅力」！');
       }
       if (hasHextech('hx_g_class_silent')) {
-        const inst = { uid: nextUid(), id: 'si_shiv', upgraded: true, tempZero: false };
+        const inst = { uid: nextUid(), id: 'si_shiv', upgraded: false, tempZero: false };
         if (cb.hand.length < 10) cb.hand.push(inst);
         else cb.discardPile.push(inst);
       }
       if (cb.turn === 1 && hasHextech('hx_p_think_fast')) {
         cb.hand.forEach(c => { c.tempZero = true; });
         combatLog('⏱️ 伺机待发·棱彩生效！首回合全部手牌费用归 0！');
+      } else if (cb.turn > 1 && cb.turn % 4 === 0 && hasHextech('hx_p_think_fast')) {
+        const cands = cb.hand.filter(c => getCardCost(c, cb) > 0);
+        if (cands.length) {
+          const chosen = cands[Math.floor(Math.random() * cands.length)];
+          chosen.tempZero = true;
+          combatLog(`⏱️ 伺机待发再充能：【${CARDS[chosen.id].name}】本回合费用归 0！`);
+        }
       }
-      // Roy's Every 3rd Turn Weapon Upgrade
-      if (hasRelic('pilot_roy') && cb.turn % 3 === 0) {
+      // Roy's Turn 1 & Every 2nd Turn Weapon Upgrade (Turns 1, 3, 5, 7...)
+      if (hasRelic('pilot_roy') && cb.turn % 2 === 1) {
         upgradeRandomHandCard(1);
-        combatLog('🌟 希望之光触发！随机武器卡临时升级为 +');
+        combatLog('🌟 希望之光触发！随机手牌临时升级为 +');
       }
       if (checkCombatVictory()) return;
       emit('turn_start');
@@ -1072,10 +1104,13 @@ const Engine = (() => {
     AudioSFX.draw();
   }
 
-  function addTempCardToHand(cardId, count = 1, tempZero = false) {
+  function addTempCardToHand(cardId, count = 1, tempZero = false, upgraded = false) {
     const cb = state.combat;
+    if (!cb || cb.phase === 'ended') return;
     for (let i = 0; i < count; i++) {
-      const inst = { uid: nextUid(), id: cardId, upgraded: false, tempZero };
+      const def = CARDS[cardId];
+      const isUp = !!(upgraded && def && def.up);
+      const inst = { uid: nextUid(), id: cardId, upgraded: isUp, tempZero };
       if (cb.hand.length < 10) cb.hand.push(inst);
       else cb.discardPile.push(inst);
     }
@@ -1083,6 +1118,7 @@ const Engine = (() => {
 
   function upgradeRandomHandCard(count = 1) {
     const cb = state.combat;
+    if (!cb || cb.phase === 'ended') return;
     const cands = cb.hand.filter(c => !c.upgraded && CARDS[c.id] && CARDS[c.id].up);
     for (let i = 0; i < Math.min(count, cands.length); i++) {
       const idx = Math.floor(Math.random() * cands.length);
@@ -1111,9 +1147,9 @@ const Engine = (() => {
     if (cb.stance === 'wrath') d *= 2;
     else if (cb.stance === 'divinity') d *= 3;
 
-    if (hasHextech('hx_p_echo_matrix') && typeof baseCost === 'number' && baseCost >= 2) d *= 1.25;
-    if (hasHextech('hx_p_glass_cannon')) d *= 1.5;
-    if (hasHextech('hx_p_fortress_god') && cb.block >= 25) d *= 1.5;
+    if (hasHextech('hx_p_echo_matrix') && typeof baseCost === 'number' && baseCost >= 2) d *= 1.15;
+    if (hasHextech('hx_p_glass_cannon')) d *= 1.40;
+    if (hasHextech('hx_p_fortress_god') && cb.block >= 25) d *= 1.35;
 
     if (cb.playerStatus.weak > 0) d *= 0.75;
     if (targetEnemy) {
@@ -1130,11 +1166,14 @@ const Engine = (() => {
     const effCost = opts.cardCost !== undefined ? opts.cardCost : cb.activeCardCost;
     const baseCost = opts.baseCost !== undefined ? opts.baseCost : cb.activeCardBaseCost;
     let b = baseBlk + (cb.playerStatus.dex || 0);
-    if (hasHextech('hx_s_feather') && typeof effCost === 'number' && effCost <= 1) b += 2;
-    if (hasHextech('hx_p_echo_matrix') && typeof baseCost === 'number' && baseCost >= 2) b = Math.round(b * 1.25);
+    if (hasHextech('hx_s_feather') && typeof effCost === 'number') {
+      if (effCost === 0) b += 2;
+      else if (effCost === 1) b += 1;
+    }
+    if (hasHextech('hx_p_echo_matrix') && typeof baseCost === 'number' && baseCost >= 2) b = Math.round(b * 1.15);
     if (cb.playerStatus.frail > 0) b *= 0.75;
     b = Math.max(0, Math.floor(b));
-    if (hasHextech('hx_s_first_aid') && b > 0) b = Math.max(b + 1, Math.round(b * 1.2));
+    if (hasHextech('hx_s_first_aid') && b > 0) b = Math.max(b + 1, Math.round(b * 1.15));
     return b;
   }
 
@@ -1143,11 +1182,11 @@ const Engine = (() => {
     const hasG = hasHextech('hx_g_lotus');
     const hasP = hasHextech('hx_p_jeweled_gauntlet');
     if (!hasG && !hasP) return { dmg, crit: false };
-    const chance = (hasG && hasP) ? 0.70 : hasP ? 0.55 : 0.30;
-    const mult = (hasG && hasP) ? 2.1 : hasP ? 2.0 : 1.6;
+    const chance = (hasG && hasP) ? 0.70 : hasP ? 0.55 : 0.35;
+    const mult = (hasG && hasP) ? 2.05 : hasP ? 1.90 : 1.65;
     if (Math.random() < chance) {
       const critDmg = Math.max(dmg + 1, Math.round(dmg * mult));
-      if (hasP) gainBlockRaw(2);
+      if (hasP) gainBlockRaw(3);
       vfx({ type: 'crit_enemy', enemyUid: enemy.uid, dmg: critDmg });
       return { dmg: critDmg, crit: true };
     }
@@ -1273,7 +1312,7 @@ const Engine = (() => {
   }
 
   function dealDirectEnemyDamage(enemy, dmg, icon = '⚡') {
-    if (!enemy || enemy.hp <= 0 || dmg <= 0) return false;
+    if (!state.combat || state.combat.phase === 'ended' || !enemy || enemy.hp <= 0 || dmg <= 0) return false;
     let rem = dmg;
     if (enemy.block > 0) {
       const abs = Math.min(enemy.block, rem);
@@ -1284,6 +1323,7 @@ const Engine = (() => {
       enemy.hp = Math.max(0, enemy.hp - rem);
       const tpl = ENEMY_TEMPLATES[enemy.tid];
       if (tpl && tpl.onDamaged) tpl.onDamaged(enemy, rem, makeCombatContext());
+      if (!state.combat || state.combat.phase === 'ended') return false;
       if (enemy.status.curlUp > 0) {
         enemy.block += enemy.status.curlUp;
         enemy.status.curlUp = 0;
@@ -1295,13 +1335,13 @@ const Engine = (() => {
       }
     }
     state.combat.damageDealtTurn += dmg;
-    if (hasHextech('hx_g_vamp') && state.combat.vampHealedCombat < 14) {
+    if (hasHextech('hx_g_vamp') && state.combat.vampHealedCombat < 10) {
       state.combat.vampDmgPool = (state.combat.vampDmgPool || 0) + dmg;
-      while (state.combat.vampDmgPool >= 35 && state.combat.vampHealedCombat < 14) {
-        state.combat.vampDmgPool -= 35;
+      while (state.combat.vampDmgPool >= 45 && state.combat.vampHealedCombat < 10) {
+        state.combat.vampDmgPool -= 45;
         state.combat.vampHealedCombat += 2;
         healInCombat(2);
-        gainBlockRaw(3);
+        gainBlockRaw(2);
       }
     }
     if (dmg > state.run.stats.maxSingleHit) state.run.stats.maxSingleHit = dmg;
@@ -1329,8 +1369,8 @@ const Engine = (() => {
     if (hasHextech('hx_s_thrill') && state.combat && state.combat.phase === 'player') {
       state.combat.energy += 1;
       drawCards(1);
-      healInCombat(3);
-      combatLog('🎯 狩猎律动触发！击杀敌机 +1 能量、抽 1 张牌并回复 3 HP！');
+      healInCombat(2);
+      combatLog('🎯 狩猎律动触发！击杀敌机 +1 能量、抽 1 张牌并回复 2 HP！');
     }
     // Corpse Explosion!
     if (enemy.status.corpse > 0) {
@@ -1414,13 +1454,13 @@ const Engine = (() => {
       const ls = getHextech('hx_g_last_stand');
       if (ls && !ls.used) {
         ls.used = true;
-        state.run.hp = Math.max(1, Math.round(state.run.maxHp * 0.35));
-        cb.baseEnergy += 1;
-        cb.energy += 1;
-        cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
-        cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 3;
+        state.run.hp = Math.max(1, Math.round(state.run.maxHp * 0.30));
+        cb.energy += 2;
+        gainBlockRaw(15);
+        cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
+        cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 2;
         vfx({ type: 'stance_flash', stance: 'divinity' });
-        combatLog('🔥 海克斯【背水一战】触发！免死回复至 35% HP，整局永久 +3 火力、+3 机动、+1 能量！');
+        combatLog('🔥 海克斯【背水一战】触发！免死回复至 30% HP（+2 能量与 15 护盾），整局永久 +2 火力、+2 机动！');
         AudioSFX.stance('divinity');
         return loss;
       }
@@ -1489,8 +1529,8 @@ const Engine = (() => {
         vfx({ type: 'float_player', text: '+2 ⚡', color: '#ffe08a' });
       }
 
-      // Natalie Overdrive every 3 evokes
-      if (hasRelic('pilot_natalie') && cb.evokeCounter % 3 === 0) {
+      // Natalie Overdrive every 2 evokes
+      if (hasRelic('pilot_natalie') && cb.evokeCounter % 2 === 0) {
         cb.energy += 1;
         drawCards(1);
         combatLog('⚡ 娜塔莉「能量倾泻」超级暴走！+1 能量，抽 1 张牌！');
@@ -1529,9 +1569,9 @@ const Engine = (() => {
     }
     // Hextech Watcher Synergy: 神谕律动
     if (hasHextech('hx_g_class_watcher')) {
-      gainBlockRaw(4);
-      if (newStance !== 'divinity') gainMantra(2);
-      if ((cb.watcherHxDrawsTurn || 0) < 2) {
+      gainBlockRaw(3);
+      if (newStance !== 'divinity') gainMantra(1);
+      if ((cb.watcherHxDrawsTurn || 0) < 1) {
         cb.watcherHxDrawsTurn = (cb.watcherHxDrawsTurn || 0) + 1;
         drawCards(1);
       }
@@ -1562,7 +1602,7 @@ const Engine = (() => {
     }
   }
 
-  function healInCombat(n) {
+  function healInCombat(n, forceOverflowBlock = false) {
     const run = state.run;
     const before = run.hp;
     run.hp = Math.min(run.maxHp, run.hp + n);
@@ -1572,7 +1612,7 @@ const Engine = (() => {
       vfx({ type: 'float_player', text: `+${healed} HP`, color: '#4ade80' });
       AudioSFX.heal();
     }
-    if (overflow > 0 && hasRelic('pilot_elena')) {
+    if (overflow > 0 && (forceOverflowBlock || hasRelic('pilot_elena'))) {
       gainBlockRaw(overflow * 2);
       combatLog(`🌸 芳华新生：溢出治疗 ${overflow} 转化为 ${overflow * 2} 护盾！`);
     }
@@ -1580,14 +1620,13 @@ const Engine = (() => {
 
   function triggerExhaustHooks() {
     const cb = state.combat;
-    if (!cb) return;
+    if (!cb || cb.phase === 'ended') return;
     if (hasRelic('pilot_clark')) gainBlockRaw(3);
     if (cb.playerStatus.feelNoPain > 0) gainBlockRaw(cb.playerStatus.feelNoPain);
     if (cb.playerStatus.darkEmbrace > 0) drawCards(cb.playerStatus.darkEmbrace);
     if (hasHextech('hx_g_class_iron')) {
-      aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 6, '🌋'));
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 1;
-      cb.playerStatus.strDown = (cb.playerStatus.strDown || 0) + 1;
+      aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 5, '🌋'));
+      gainBlockRaw(3);
     }
     if (hasRelic('dead_branch')) {
       const pool = getClassRewardPool(state.run.classId);
@@ -1599,10 +1638,13 @@ const Engine = (() => {
 
   function triggerDiscardHooks() {
     const cb = state.combat;
-    if (!cb) return;
-    if (hasHextech('hx_g_class_silent')) {
+    if (!cb || cb.phase === 'ended') return;
+    if (hasHextech('hx_g_class_silent') && (cb.silentHxPoisonTurn || 0) < 3) {
       const a = aliveEnemies();
-      if (a.length) applyEnemyDebuff(a[Math.floor(Math.random() * a.length)], 'poison', 2);
+      if (a.length) {
+        cb.silentHxPoisonTurn = (cb.silentHxPoisonTurn || 0) + 1;
+        applyEnemyDebuff(a[Math.floor(Math.random() * a.length)], 'poison', 1);
+      }
     }
     if (hasRelic('pilot_rosina') && !cb.discardedThisTurn) {
       cb.discardedThisTurn = true;
@@ -1621,6 +1663,7 @@ const Engine = (() => {
       aliveEnemies,
       log: combatLog,
       hitTarget(baseDmg, opts = {}) {
+        if (!state.combat || state.combat.phase === 'ended') return false;
         const tgt = targetEnemy && targetEnemy.hp > 0 ? targetEnemy : aliveEnemies()[0];
         if (!tgt) return false;
         let dmg = calcAttackDamage(baseDmg, tgt, opts);
@@ -1628,26 +1671,34 @@ const Engine = (() => {
         dmg = cr.dmg;
         AudioSFX.attack(dmg >= 18 || cr.crit);
         const killed = dealDirectEnemyDamage(tgt, dmg, cr.crit ? '💥' : '⚔');
+        if (!state.combat || state.combat.phase === 'ended') return killed;
         if (tgt.status.thorns > 0) loseHpDirect(tgt.status.thorns);
+        if (!state.combat || state.combat.phase === 'ended') return killed;
         if (tgt.status.blockReturn > 0) gainBlockRaw(tgt.status.blockReturn);
         return killed;
       },
       hitAll(baseDmg, opts = {}) {
+        if (!state.combat || state.combat.phase === 'ended') return;
         AudioSFX.attack(true);
-        aliveEnemies().forEach(e => {
+        for (const e of aliveEnemies()) {
+          if (!state.combat || state.combat.phase === 'ended') break;
           const cr = rollHextechCrit(calcAttackDamage(baseDmg, e, opts), e);
           dealDirectEnemyDamage(e, cr.dmg, '💥');
+          if (!state.combat || state.combat.phase === 'ended') break;
           if (e.status.thorns > 0) loseHpDirect(e.status.thorns);
+          if (!state.combat || state.combat.phase === 'ended') break;
           if (e.status.blockReturn > 0) gainBlockRaw(e.status.blockReturn);
-        });
+        }
       },
       hitRandom(baseDmg, opts = {}) {
+        if (!state.combat || state.combat.phase === 'ended') return;
         const alive = aliveEnemies();
         if (!alive.length) return;
         const e = alive[Math.floor(Math.random() * alive.length)];
         const cr = rollHextechCrit(calcAttackDamage(baseDmg, e, opts), e);
         AudioSFX.attack(cr.crit);
         dealDirectEnemyDamage(e, cr.dmg, cr.crit ? '💥' : '✨');
+        if (!state.combat || state.combat.phase === 'ended') return;
         if (e.status.thorns > 0) loseHpDirect(e.status.thorns);
       },
       gainBlock(baseBlk, opts = {}) {
@@ -1704,12 +1755,12 @@ const Engine = (() => {
         triggerExhaustHooks();
       },
       exhaustAllHand() {
-        const n = cb.hand.length;
-        while (cb.hand.length) {
-          cb.exhaustPile.push(cb.hand.pop());
+        const snap = cb.hand.splice(0, cb.hand.length);
+        for (const card of snap) {
+          cb.exhaustPile.push(card);
           triggerExhaustHooks();
         }
-        return n;
+        return snap.length;
       },
       exhaustFromHand(idx) {
         if (idx < 0 || idx >= cb.hand.length) return;
@@ -1724,24 +1775,28 @@ const Engine = (() => {
         triggerDiscardHooks();
       },
       discardAllHand() {
-        const n = cb.hand.length;
-        while (cb.hand.length) {
-          cb.discardPile.push(cb.hand.pop());
+        const snap = cb.hand.splice(0, cb.hand.length);
+        for (const card of snap) {
+          cb.discardPile.push(card);
           triggerDiscardHooks();
         }
-        return n;
+        return snap.length;
       },
       retrieveFromDiscard(idx) {
-        if (idx < 0 || idx >= cb.discardPile.length || cb.hand.length >= 10) return;
-        cb.hand.push(cb.discardPile.splice(idx, 1)[0]);
+        if (!cb || idx < 0 || idx >= cb.discardPile.length || cb.hand.length >= 10) return;
+        const card = cb.discardPile.splice(idx, 1)[0];
+        if (card) cb.hand.push(card);
       },
       retrieveFromDraw(idx) {
-        if (idx < 0 || idx >= cb.drawPile.length || cb.hand.length >= 10) return;
-        cb.hand.push(cb.drawPile.splice(idx, 1)[0]);
+        if (!cb || idx < 0 || idx >= cb.drawPile.length || cb.hand.length >= 10) return;
+        const card = cb.drawPile.splice(idx, 1)[0];
+        if (card) cb.hand.push(card);
       },
       retrieveAllZeroCost() {
+        if (!state.combat || state.combat.phase === 'ended') return;
         for (let i = cb.discardPile.length - 1; i >= 0; i--) {
-          if (getCardCost(cb.discardPile[i], cb) === 0 && cb.hand.length < 10) {
+          const card = cb.discardPile[i];
+          if (card && getCardCost(card, cb) === 0 && cb.hand.length < 10) {
             cb.hand.push(cb.discardPile.splice(i, 1)[0]);
           }
         }
@@ -1808,20 +1863,25 @@ const Engine = (() => {
         if (aliveEnemies().length === 0) return;
         const top = [];
         for (let i = 0; i < n && cb.drawPile.length - 1 - i >= 0; i++) {
-          top.push({ card: cb.drawPile[cb.drawPile.length - 1 - i], drawIdx: cb.drawPile.length - 1 - i });
+          const card = cb.drawPile[cb.drawPile.length - 1 - i];
+          if (card) top.push(card);
         }
         if (!top.length) { if (afterFn) afterFn(); return; }
         openPicker({
           title: `星图占卜 (${top.length}张)`,
           subtitle: '点击选择要【弃掉】的牌（可全不选直接确认）',
-          cards: top.map(x => x.card),
+          cards: top,
           minSelect: 0,
           maxSelect: top.length,
           allowCancel: true,
           onConfirm: (idxs) => {
-            const toDiscard = idxs.map(i => top[i].drawIdx).sort((a, b) => b - a);
-            toDiscard.forEach(di => {
-              cb.discardPile.push(cb.drawPile.splice(di, 1)[0]);
+            idxs.forEach(i => {
+              const targetCard = top[i];
+              if (!targetCard) return;
+              const curIdx = cb.drawPile.findIndex(c => c && c.uid === targetCard.uid);
+              if (curIdx >= 0) {
+                cb.discardPile.push(cb.drawPile.splice(curIdx, 1)[0]);
+              }
             });
             if (afterFn) afterFn();
             emit('scry_done');
@@ -1929,9 +1989,9 @@ const Engine = (() => {
     if (cb.phase === 'ended') return true;
 
     // Hextech Double Trouble: extra 75% follow-up hit on first 0/1-cost Attack each turn!
-    if (dtPreview && dtPreview.perHit > 0 && aliveEnemies().length > 0) {
+    if (dtPreview && dtPreview.total > 0 && aliveEnemies().length > 0) {
       cb.doubleTroubleUsed = true;
-      const chaseDmg = Math.max(1, Math.round(dtPreview.perHit * 0.75));
+      const chaseDmg = Math.max(4, Math.round(dtPreview.total * 0.75));
       if (def.target === 'all') {
         aliveEnemies().forEach(e => dealDirectEnemyDamage(e, chaseDmg, '👯'));
       } else {
@@ -1943,13 +2003,17 @@ const Engine = (() => {
 
     // Track counters & relics
     cb.cardsPlayedTurn += 1;
+    cb.cardsPlayedCombat = (cb.cardsPlayedCombat || 0) + 1;
     state.run.stats.cardsPlayed += 1;
     // Hextech card-play hooks
-    if (hasHextech('hx_g_class_silent') && !isX && cost === 0) {
+    if (hasHextech('hx_g_class_silent') && !isX && cost === 0 && (cb.silentHxPoisonTurn || 0) < 3) {
       const a = aliveEnemies();
-      if (a.length) applyEnemyDebuff(a[Math.floor(Math.random() * a.length)], 'poison', 2);
+      if (a.length) {
+        cb.silentHxPoisonTurn = (cb.silentHxPoisonTurn || 0) + 1;
+        applyEnemyDebuff(a[Math.floor(Math.random() * a.length)], 'poison', 1);
+      }
     }
-    if (hasHextech('hx_p_divine_oracle')) {
+    if (hasHextech('hx_p_divine_oracle') && cb.cardsPlayedCombat % 2 === 0) {
       gainMantra(1);
     }
     if (hasHextech('hx_p_urf') && cb.cardsPlayedTurn === 3) {
@@ -2012,10 +2076,10 @@ const Engine = (() => {
     }
     // Mar's Killing Field on 4th card
     if (hasRelic('pilot_mar') && cb.cardsPlayedTurn === 4) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
-      cb.playerStatus.strDown = (cb.playerStatus.strDown || 0) + 3;
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
+      cb.playerStatus.strDown = (cb.playerStatus.strDown || 0) + 2;
       addTempCardToHand('si_shiv', 1);
-      combatLog('🩸 玛尔「杀意领域」展开！本回合 +3 火力并生成 1 张脉冲飞刃！');
+      combatLog('🩸 玛尔「杀意领域」展开！本回合 +2 火力并生成 1 张脉冲飞刃！');
     }
 
     // Destination: Power -> removed from cycle; Exhaust -> exhaustPile; else discardPile
@@ -2078,7 +2142,7 @@ const Engine = (() => {
 
     // End-of-turn player powers, Hextechs & relics
     if (hasHextech('hx_g_battery') && cb.energy > 0) cb.carryBattery = true;
-    if (hasHextech('hx_p_fortress_god')) gainBlockRaw(10);
+    if (hasHextech('hx_p_fortress_god')) gainBlockRaw(7);
     if (cb.playerStatus.metallicize > 0) gainBlockRaw(cb.playerStatus.metallicize);
     if (hasRelic('orichalcum') && cb.block === 0) gainBlockRaw(6);
     if (cb.playerStatus.strDown > 0) {
@@ -2267,7 +2331,7 @@ const Engine = (() => {
     const rawGold = baseGold + Math.floor(Math.random() * 14);
     let finalGold = hasRelic('pilot_victoria') ? Math.round(rawGold * 1.35) : rawGold;
     if (hasHextech('hx_g_compound')) {
-      finalGold += Math.min(50, Math.floor(run.gold * 0.10));
+      finalGold += Math.min(45, Math.floor(run.gold * 0.10));
     }
 
     const relicDrops = [];
@@ -2284,7 +2348,7 @@ const Engine = (() => {
     const prismTicket = getHextech('hx_p_prism_ticket');
     if (prismTicket) {
       prismTicket.counter = (prismTicket.counter || 0) + 1;
-      if (prismTicket.counter % 2 === 0) {
+      if (prismTicket.counter % 3 === 0) {
         const pr = grantRandomRelic(['common', 'uncommon', 'rare']);
         if (pr) relicDrops.push(pr);
       }
@@ -2482,7 +2546,7 @@ const Engine = (() => {
   // ---- SHOP ----
   function maybeGoldenTicketRefund(paid) {
     if (hasHextech('hx_g_golden_ticket') && paid > 0 && Math.random() < 0.5) {
-      const back = Math.round(paid * 0.6);
+      const back = Math.round(paid * 0.5);
       state.run.gold += back;
       state.run.stats.goldEarned += back;
       if (state.shop) state.shop.rebateMsg = `🎫 黄金门票触发免单返现！退还 +${back} 星币！`;
@@ -2500,14 +2564,14 @@ const Engine = (() => {
     const remDisc = disc * (hasHextech('hx_s_windfall') ? 0.75 : 1);
     const classCards = rollCardChoices(5, false).map((c, idx) => {
       const rar = CARDS[c.id].rarity;
-      const base = rar === 'rare' ? 145 : rar === 'uncommon' ? 78 : 50;
+      const base = rar === 'rare' ? 125 : rar === 'uncommon' ? 68 : 45;
       const sale = idx === 0;
       return { card: c, price: Math.round(base * (sale ? 0.5 : 1) * disc), sale, sold: false };
     });
     const colorlessIds = shuffle(getColorlessPool()).slice(0, 2);
     const colorlessCards = colorlessIds.map(id => {
       const rar = CARDS[id].rarity;
-      const base = rar === 'rare' ? 160 : 95;
+      const base = rar === 'rare' ? 135 : 80;
       const autoUp = !!(hasHextech('hx_p_level_up') && CARDS[id] && CARDS[id].up);
       return { card: { uid: nextUid(), id, upgraded: autoUp }, price: Math.round(base * disc), sold: false };
     });
@@ -2515,13 +2579,13 @@ const Engine = (() => {
     const relicPool = shuffle(Object.values(RELICS).filter(r => ['common', 'uncommon', 'rare', 'shop'].includes(r.tier) && !owned.has(r.id))).slice(0, 3);
     const shopRelics = relicPool.map(r => ({
       relic: r,
-      price: Math.round((r.tier === 'rare' ? 255 : r.tier === 'uncommon' ? 185 : 145) * disc),
+      price: Math.round((r.tier === 'rare' ? 225 : r.tier === 'uncommon' ? 165 : 125) * disc),
       sold: false,
     }));
     const potPool = shuffle(Object.keys(POTIONS)).slice(0, 3);
     const shopPotions = potPool.map(id => ({
       potionId: id,
-      price: Math.round(52 * disc),
+      price: Math.round(45 * disc),
       sold: false,
     }));
 
@@ -2529,7 +2593,7 @@ const Engine = (() => {
       cards: [...classCards, ...colorlessCards],
       relics: shopRelics,
       potions: shopPotions,
-      removePrice: Math.round((75 + run.shopRemovals * 25) * remDisc),
+      removePrice: Math.round((65 + run.shopRemovals * 20) * remDisc),
       removedHere: false,
       rebateMsg: '',
     };
@@ -2653,20 +2717,23 @@ const Engine = (() => {
     if (opt.action === 'smith') {
       const cands = state.run.deck.filter(c => !c.upgraded && CARDS[c.id] && CARDS[c.id].up);
       if (!cands.length) { ev.resolvedText = '没有可升级的卡牌。'; emit('event'); return; }
+      const costHint = opt.hpCost ? `（失去 ${opt.hpCost} HP）` : opt.goldCost ? `（花费 ${opt.goldCost} 星币）` : '';
       openPicker({
         title: '进化舱：选择强化卡牌',
-        subtitle: '选择 1 张卡牌升级为 +',
+        subtitle: `选择 1 张卡牌升级为 +${costHint}`,
         cards: cands,
         minSelect: 1,
         maxSelect: 1,
-        allowCancel: !!opt.goldCost,
+        allowCancel: !!(opt.goldCost || opt.hpCost),
         showUpgradePreview: true,
         onConfirm: (idxs) => {
           if (idxs.length) {
             if (opt.goldCost) state.run.gold = Math.max(0, state.run.gold - opt.goldCost);
+            if (opt.hpCost) damageOutCombat(opt.hpCost);
             cands[idxs[0]].upgraded = true;
             AudioSFX.upgrade();
-            ev.resolvedText = `${opt.goldCost ? `花费 ${opt.goldCost} 星币，` : ''}已将【${CARDS[cands[idxs[0]].id].name}+】强化完成！`;
+            const prefix = opt.hpCost ? `失去 ${opt.hpCost} HP，` : opt.goldCost ? `花费 ${opt.goldCost} 星币，` : '';
+            ev.resolvedText = `${prefix}已将【${CARDS[cands[idxs[0]].id].name}+】强化完成！`;
           } else {
             ev.resolvedText = '放弃了强化。';
           }
@@ -2677,20 +2744,23 @@ const Engine = (() => {
       return;
     }
     if (opt.action === 'duplicate') {
+      const costHint = opt.hpCost ? `（失去 ${opt.hpCost} HP）` : opt.goldCost ? `（花费 ${opt.goldCost} 星币）` : '';
       openPicker({
         title: '量子镜像：复制卡牌',
-        subtitle: '选择 1 张卡牌加入精确副本',
+        subtitle: `选择 1 张卡牌加入精确副本${costHint}`,
         cards: state.run.deck,
         minSelect: 1,
         maxSelect: 1,
-        allowCancel: !!opt.goldCost,
+        allowCancel: !!(opt.goldCost || opt.hpCost),
         onConfirm: (idxs) => {
           if (idxs.length) {
             if (opt.goldCost) state.run.gold = Math.max(0, state.run.gold - opt.goldCost);
+            if (opt.hpCost) damageOutCombat(opt.hpCost);
             const orig = state.run.deck[idxs[0]];
             state.run.deck.push({ uid: nextUid(), id: orig.id, upgraded: orig.upgraded });
             AudioSFX.power();
-            ev.resolvedText = `${opt.goldCost ? `花费 ${opt.goldCost} 星币，` : ''}已成功复制【${CARDS[orig.id].name}${orig.upgraded ? '+' : ''}】！`;
+            const prefix = opt.hpCost ? `承受 ${opt.hpCost} HP 量子过载，` : opt.goldCost ? `花费 ${opt.goldCost} 星币，` : '';
+            ev.resolvedText = `${prefix}已成功复制【${CARDS[orig.id].name}${orig.upgraded ? '+' : ''}】！`;
           } else {
             ev.resolvedText = '取消了复制。';
           }
@@ -2703,18 +2773,20 @@ const Engine = (() => {
     if (opt.action === 'remove') {
       openPicker({
         title: '量子分解：移除卡牌',
-        subtitle: opt.goldCost ? `选择 1 张卡牌永久移除（花费 ${opt.goldCost} 星币）` : '选择 1 张卡牌永久移除',
+        subtitle: opt.goldCost ? `选择 1 张卡牌永久移除（花费 ${opt.goldCost} 星币）` : opt.hpCost ? `选择 1 张卡牌永久移除（失去 ${opt.hpCost} HP）` : '选择 1 张卡牌永久移除',
         cards: state.run.deck,
         minSelect: 1,
         maxSelect: 1,
-        allowCancel: !!opt.goldCost,
+        allowCancel: !!(opt.goldCost || opt.hpCost),
         onConfirm: (idxs) => {
           if (idxs.length) {
             if (opt.goldCost) state.run.gold = Math.max(0, state.run.gold - opt.goldCost);
+            if (opt.hpCost) damageOutCombat(opt.hpCost);
             const orig = state.run.deck[idxs[0]];
             removeCardFromDeck(orig.uid);
             AudioSFX.click();
-            ev.resolvedText = `${opt.goldCost ? `支付 ${opt.goldCost} 星币，` : ''}已彻底净化【${CARDS[orig.id].name}】！`;
+            const prefix = opt.hpCost ? `承受 ${opt.hpCost} HP 损耗，` : opt.goldCost ? `支付 ${opt.goldCost} 星币，` : '';
+            ev.resolvedText = `${prefix}已彻底净化【${CARDS[orig.id].name}】！`;
           } else {
             ev.resolvedText = '取消了移除。';
           }

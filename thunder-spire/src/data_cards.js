@@ -7,9 +7,9 @@ const CARDS = {
   // =========================================================================
   sig_roy: {
     id:'sig_roy', name:'希望觉醒', cls:'ironclad', rarity:'special', type:'attack', target:'enemy', icon:'🌟',
-    cost:1, dmg:8, up:{ dmg:11 },
+    cost:1, dmg:9, up:{ dmg:13 },
     desc:'造成 {dmg} 伤害。随机将手牌 1 张牌本场升级为 +，抽 1 张牌。',
-    fx: (ctx, u) => { ctx.hitTarget(u ? 11 : 8); ctx.upgradeRandomHand(1); ctx.draw(1); }
+    fx: (ctx, u) => { ctx.hitTarget(u ? 13 : 9); ctx.upgradeRandomHand(1); ctx.draw(1); }
   },
   sig_balier: {
     id:'sig_balier', name:'蛮牛冲撞', cls:'ironclad', rarity:'special', type:'attack', target:'enemy', icon:'🐂',
@@ -19,10 +19,10 @@ const CARDS = {
   },
   sig_brad: {
     id:'sig_brad', name:'高能爆弹', cls:'ironclad', rarity:'special', type:'attack', target:'all', icon:'💣',
-    cost:1, dmg:10, exhaust:true, up:{ dmg:15 },
+    cost:1, dmg:12, exhaust:true, up:{ dmg:17 },
     desc:'对全体造成 {dmg} 伤害并施加 1 层易伤，抽 1 张牌。消耗。',
     descUp:'对全体造成 {dmg} 伤害并施加 <span class="val-up">2</span> 层易伤，抽 1 张牌。消耗。',
-    fx: (ctx, u) => { ctx.hitAll(u ? 15 : 10); ctx.debuffAll('vuln', u ? 2 : 1); ctx.draw(1); }
+    fx: (ctx, u) => { ctx.hitAll(u ? 17 : 12); ctx.debuffAll('vuln', u ? 2 : 1); ctx.draw(1); }
   },
   sig_clark: {
     id:'sig_clark', name:'灰烬协议', cls:'ironclad', rarity:'special', type:'skill', target:'self', icon:'🔥',
@@ -121,18 +121,28 @@ const CARDS = {
   },
   sig_elena: {
     id:'sig_elena', name:'铃兰绽放', cls:'watcher', rarity:'special', type:'attack', target:'enemy', icon:'🌸',
-    cost:1, dmg:7, up:{ dmg:10, m:6 },
-    desc:'造成 {dmg} 伤害，回复 {m} HP（溢出转双倍盾），进入「暴走」姿态。',
+    cost:1, dmg:8, up:{ dmg:11, m:6 },
+    desc:'造成 {dmg} 伤害，回复 {m} HP（溢出转双倍盾）。若已在「暴走」改为退出姿态并抽 1 张牌，否则进入「暴走」。',
     m: u => u ? 6 : 4,
-    fx: (ctx, u) => { ctx.hitTarget(u ? 10 : 7); ctx.healPlayer(u ? 6 : 4); ctx.enterStance('wrath'); }
+    fx: (ctx, u) => {
+      ctx.hitTarget(u ? 11 : 8);
+      ctx.healPlayer(u ? 6 : 4, true);
+      if (ctx.combat.stance === 'wrath') {
+        ctx.enterStance('none');
+        ctx.draw(1);
+      } else {
+        ctx.enterStance('wrath');
+      }
+    }
   },
   sig_victoria: {
     id:'sig_victoria', name:'银河掠夺', cls:'watcher', rarity:'special', type:'attack', target:'enemy', icon:'💰',
-    cost:1, dmg:9, retain:true, up:{ dmg:13, m:20 },
-    desc:'保留。造成 {dmg} 伤害，获得 {m} 星币（若斩杀则翻倍）。',
+    cost:1, dmg:10, blk:4, retain:true, up:{ dmg:14, blk:6, m:20 },
+    desc:'保留。造成 {dmg} 伤害并获得 {blk} 护盾，同时获取 {m} 星币（若斩杀则星币翻倍）。',
     m: u => u ? 20 : 12,
     fx: (ctx, u) => {
-      const killed = ctx.hitTarget(u ? 13 : 9);
+      const killed = ctx.hitTarget(u ? 14 : 10);
+      ctx.gainBlock(u ? 6 : 4);
       const g = (u ? 20 : 12) * (killed ? 2 : 1);
       ctx.gainGold(g);
     }
@@ -299,6 +309,7 @@ const CARDS = {
 function getCardDef(id) { return CARDS[id]; }
 
 function getCardCost(inst, combat) {
+  if (!inst) return 0;
   const def = CARDS[inst.id];
   if (!def) return 0;
   if (def.unplayable || def.cost === -1) return -1;

@@ -745,43 +745,99 @@ button:not(:disabled):active { transform: scale(0.96); }
 .pilot-tile-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; opacity: 0.78; }
 .pilot-tile.selected .pilot-tile-bar { height: 3.5px; opacity: 1; background: var(--gold) !important; }
 
-/* ========== PLANAR NON-CROSSING SPIRE MAP SCREEN ========== */
+/* ========== AUTHENTIC SLAY-THE-SPIRE STAR-CHART SCROLL MAP ========== */
 .map-screen {
   flex: 1; min-height: 0;
-  width: 100%; max-width: 1320px; margin: 0 auto;
+  width: 100%; max-width: 1280px; margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 286px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 14px;
   padding: 10px 16px;
   overflow: hidden;
 }
-.map-viewport {
+.map-stage-wrap {
   position: relative;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(circle at 50% 12%, rgba(168, 85, 247, 0.16), transparent 44%),
-    radial-gradient(circle at 50% 84%, rgba(56, 189, 248, 0.1), transparent 46%),
-    linear-gradient(180deg, rgba(20, 22, 36, 0.96), rgba(13, 15, 24, 0.98));
-  border: 1px solid var(--border);
   border-radius: 16px;
+  border: 1px solid rgba(214, 198, 165, 0.22);
+  background: radial-gradient(circle at 50% 45%, #191d2e 0%, #101320 100%);
+  overflow: hidden;
+}
+.map-viewport {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  padding: 16px 14px 20px;
+  cursor: grab;
   scrollbar-width: thin;
-  scrollbar-color: rgba(183, 167, 255, 0.35) transparent;
+  scrollbar-color: rgba(214, 198, 165, 0.35) transparent;
 }
+.map-viewport.is-panning { cursor: grabbing; user-select: none; }
+
+.map-float-ctrls {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  display: flex;
+  gap: 6px;
+  z-index: 12;
+  pointer-events: none;
+}
+.map-jump-btn {
+  pointer-events: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(18, 21, 34, 0.9);
+  border: 1px solid rgba(214, 198, 165, 0.32);
+  color: #e2dfc8;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  transition: border-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+.map-jump-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+  transform: translateY(-1px);
+}
+
+/* Calm, Low-Glare Star-Chart Parchment Sheet (Inspired by Slay the Spire Scroll) */
+.map-scroll-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 8%, rgba(214, 178, 118, 0.08), transparent 40%),
+    radial-gradient(ellipse at 50% 92%, rgba(120, 140, 196, 0.07), transparent 42%),
+    linear-gradient(180deg, #1f2438 0%, #1a1f32 50%, #1d2236 100%);
+  border: 1.5px solid rgba(214, 198, 165, 0.24);
+  box-shadow:
+    inset 0 0 48px rgba(8, 10, 18, 0.58),
+    inset 0 0 0 6px rgba(14, 17, 28, 0.45),
+    0 14px 40px rgba(0, 0, 0, 0.52);
+  padding: 12px 0 14px;
+}
+.map-scroll-ornament {
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 2.2px;
+  color: rgba(214, 198, 165, 0.52);
+  user-select: none;
+  padding: 2px 0;
+}
+.map-scroll-ornament.bottom { letter-spacing: 1px; font-size: 10px; color: rgba(214, 198, 165, 0.44); }
+
 .map-inner {
   position: relative;
   width: 100%;
-  max-width: 680px;
-  flex: 1 0 auto;
-  height: max(calc(100% - 36px), 572px);
-  min-height: 572px;
-  margin: 0 auto 4px;
-}
-.modal-body .map-inner {
-  height: 680px;
-  min-height: 680px;
+  height: 1140px;
+  margin: 0 auto;
 }
 .map-svg {
   position: absolute; inset: 0;
@@ -789,204 +845,213 @@ button:not(:disabled):active { transform: scale(0.96); }
   pointer-events: none;
   z-index: 2;
 }
-.map-floor-line {
-  stroke: rgba(183, 167, 255, 0.065);
-  stroke-width: 1;
-  stroke-dasharray: 4 6;
-}
-.map-floor-line.active {
-  stroke: rgba(255, 224, 138, 0.24);
-  stroke-dasharray: 6 4;
-}
+
 .map-floor-tag {
   position: absolute;
-  left: 10px;
+  left: 14px;
   transform: translateY(-50%);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: rgba(152, 160, 194, 0.62);
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: rgba(15, 17, 28, 0.72);
-  border: 1px solid rgba(183, 167, 255, 0.12);
+  color: rgba(214, 198, 165, 0.38);
   pointer-events: none;
   z-index: 3;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.5px;
 }
 .map-floor-tag.active {
   color: var(--gold);
-  border-color: rgba(255, 224, 138, 0.55);
+  padding: 1px 6px;
+  border-radius: 5px;
   background: rgba(66, 46, 16, 0.72);
-  box-shadow: 0 0 10px rgba(255, 224, 138, 0.25);
+  border: 1px solid rgba(255, 224, 138, 0.48);
 }
 .map-floor-tag.is-boss {
-  color: #ff8e99;
-  border-color: rgba(255, 107, 122, 0.48);
-  background: rgba(88, 18, 36, 0.65);
+  color: #f4a4ae;
+  font-size: 10px;
 }
 
-/* Smooth Bezier Map Paths */
+/* Authentic Slay-the-Spire Stepping-Stone Dotted Trails */
 .map-edge {
   stroke-linecap: round;
   transition: stroke 0.16s ease, stroke-opacity 0.16s ease, stroke-width 0.16s ease;
 }
 .map-edge.edge-dim {
-  stroke: rgba(148, 163, 184, 0.16);
-  stroke-width: 1.5;
-  stroke-dasharray: 4 6;
+  stroke: rgba(160, 168, 194, 0.16);
+  stroke-width: 2.4;
+  stroke-dasharray: 2 10;
 }
 .map-edge.edge-future {
-  stroke: rgba(183, 167, 255, 0.42);
-  stroke-width: 2.1;
-  stroke-dasharray: 6 5;
+  stroke: rgba(214, 206, 184, 0.58);
+  stroke-width: 3.4;
+  stroke-dasharray: 2 10;
 }
 .map-edge.edge-traveled {
-  stroke: #a78bfa;
-  stroke-width: 3;
-  filter: drop-shadow(0 0 5px rgba(167, 139, 250, 0.65));
+  stroke: #b7a7ff;
+  stroke-width: 3.6;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 4px rgba(183, 167, 255, 0.55));
 }
 .map-edge.edge-next {
   stroke: #ffe08a;
-  stroke-width: 3.2;
-  filter: drop-shadow(0 0 7px rgba(255, 224, 138, 0.75));
+  stroke-width: 4;
+  stroke-dasharray: 4 8;
+  filter: drop-shadow(0 0 6px rgba(255, 224, 138, 0.65));
 }
 .map-edge.route-hi {
   stroke: #ffe08a !important;
-  stroke-width: 3.4 !important;
-  stroke-dasharray: none !important;
-  filter: drop-shadow(0 0 8px rgba(255, 224, 138, 0.85)) !important;
+  stroke-width: 4 !important;
+  stroke-dasharray: 4 7 !important;
+  filter: drop-shadow(0 0 7px rgba(255, 224, 138, 0.8)) !important;
 }
 .map-edge.route-dim {
-  stroke-opacity: 0.14 !important;
+  stroke-opacity: 0.12 !important;
 }
 
-/* Vibrant Full-Color Map Nodes */
+/* Calm, Borderless Slay-the-Spire Vector Glyphs (Zero Neon Circle Fatigue!) */
 .map-node {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 44px; height: 44px;
+  width: 46px; height: 46px;
   border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, rgba(44, 49, 74, 0.98), rgba(18, 21, 34, 0.98));
-  border: 2px solid rgba(183, 167, 255, 0.48);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  font-size: 18px;
-  color: #f4f6ff;
+  background: transparent;
+  border: 2px solid transparent;
+  display: flex; align-items: center; justify-content: center;
   z-index: 4;
   cursor: default;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
 }
-.map-node-icon { line-height: 1; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7)); }
+.map-node-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+}
+.m-glyph { width: 100%; height: 100%; display: block; }
 
-/* Type-Coded Rich Room Colors (No More Muddy Gray!) */
-.map-node.type-monster {
-  border-color: rgba(248, 113, 113, 0.78);
-  background: radial-gradient(circle at 35% 30%, rgba(127, 29, 29, 0.88), rgba(24, 16, 28, 0.97));
-  color: #fecaca;
-}
+/* Restful, High-Legibility Room Glyph Palette */
+.map-node.type-monster { color: #e2c5cb; }
 .map-node.type-elite {
-  border-color: rgba(251, 146, 60, 0.92);
-  background: radial-gradient(circle at 35% 30%, rgba(154, 52, 18, 0.92), rgba(28, 16, 18, 0.98));
-  color: #fed7aa;
-  box-shadow: 0 0 14px rgba(251, 146, 60, 0.28), 0 4px 12px rgba(0, 0, 0, 0.55);
+  color: #fb923c;
+  width: 50px; height: 50px;
 }
-.map-node.type-event {
-  border-color: rgba(192, 132, 252, 0.82);
-  background: radial-gradient(circle at 35% 30%, rgba(88, 28, 135, 0.88), rgba(22, 16, 36, 0.97));
-  color: #e9d5ff;
+.map-node.type-elite .map-node-icon {
+  width: 36px; height: 36px;
+  filter: drop-shadow(0 0 7px rgba(251, 146, 60, 0.42)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
 }
-.map-node.type-shop {
-  border-color: rgba(255, 224, 138, 0.88);
-  background: radial-gradient(circle at 35% 30%, rgba(133, 77, 14, 0.9), rgba(26, 20, 14, 0.97));
-  color: #fef08a;
-}
-.map-node.type-rest {
-  border-color: rgba(74, 222, 128, 0.88);
-  background: radial-gradient(circle at 35% 30%, rgba(20, 83, 45, 0.92), rgba(14, 26, 22, 0.97));
-  color: #bbf7d0;
-}
-.map-node.type-chest {
-  border-color: rgba(56, 189, 248, 0.92);
-  background: radial-gradient(circle at 35% 30%, rgba(12, 74, 110, 0.92), rgba(14, 22, 36, 0.97));
-  color: #bae6fd;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25), 0 4px 12px rgba(0, 0, 0, 0.55);
-}
+.map-node.type-event { color: #c4b5fd; }
+.map-node.type-shop { color: #f6d57a; }
+.map-node.type-rest { color: #6ee7b7; }
+.map-node.type-chest { color: #7dd3fc; }
+
+/* Iconic Summit Boss Medallion */
 .map-node.type-boss {
-  width: 64px; height: 64px;
-  border-width: 2.5px;
-  border-color: #ff6b7a;
-  background: radial-gradient(circle at 50% 45%, rgba(190, 24, 68, 0.68), rgba(18, 14, 28, 0.98));
-  box-shadow: 0 0 24px rgba(244, 63, 94, 0.45), 0 6px 18px rgba(0, 0, 0, 0.72);
+  width: 96px; height: 96px;
+  border: 2px solid rgba(248, 113, 113, 0.65);
+  background: radial-gradient(circle at 50% 46%, rgba(153, 27, 56, 0.44), rgba(20, 22, 36, 0.94));
+  box-shadow: 0 0 28px rgba(244, 63, 94, 0.3), inset 0 0 18px rgba(0, 0, 0, 0.55);
   overflow: visible;
 }
 .map-boss-thumb {
-  width: 50px; height: 50px;
+  width: 76px; height: 76px;
   object-fit: contain;
   border-radius: 50%;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85));
   pointer-events: none;
 }
 .map-boss-crown {
   position: absolute;
-  top: -10px;
-  right: -4px;
-  font-size: 14px;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+  top: -11px; right: 4px;
+  font-size: 18px;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
   pointer-events: none;
 }
+.map-boss-nameplate {
+  position: absolute;
+  bottom: -22px; left: 50%; transform: translateX(-50%);
+  padding: 2px 12px; border-radius: 999px;
+  background: rgba(24, 16, 28, 0.94);
+  border: 1px solid rgba(255, 107, 122, 0.48);
+  color: #ffb3bc;
+  font-size: 11.5px; font-weight: 900; letter-spacing: 0.4px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+}
 
-/* Node States */
-.map-node.future { opacity: 0.95; cursor: help; }
-.map-node.future:hover { transform: translate(-50%, -50%) scale(1.1); z-index: 7; }
-.map-node.unreachable { opacity: 0.22; filter: grayscale(0.75); }
-.map-node.visited { opacity: 0.62; border-color: rgba(183, 167, 255, 0.6); }
+/* Clear Visual Hierarchy: Only Active/Reachable/Visited Nodes Wear Rings! */
+.map-node.future { opacity: 0.92; cursor: help; }
+.map-node.future:hover {
+  transform: translate(-50%, -50%) scale(1.18);
+  background: rgba(255, 224, 138, 0.12);
+  border-color: rgba(255, 224, 138, 0.55);
+  z-index: 8;
+}
+.map-node.unreachable { opacity: 0.17; filter: grayscale(0.8); }
+.map-node.visited {
+  opacity: 0.58;
+  border: 2px solid rgba(183, 167, 255, 0.58);
+  background: rgba(22, 25, 42, 0.65);
+}
 .map-node.current {
   opacity: 1;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(183, 167, 255, 0.28), 0 0 22px rgba(183, 167, 255, 0.72);
+  border: 2.5px solid var(--primary);
+  background: rgba(44, 38, 78, 0.85);
+  box-shadow: 0 0 0 4px rgba(183, 167, 255, 0.2), 0 0 18px rgba(183, 167, 255, 0.6);
   z-index: 6;
 }
 .map-node.peek-next {
-  border-color: var(--gold);
-  box-shadow: 0 0 16px rgba(255, 224, 138, 0.55);
+  border: 2px dashed rgba(255, 224, 138, 0.75);
+  background: rgba(255, 224, 138, 0.1);
 }
 .map-node.reachable {
   opacity: 1;
-  border-color: var(--gold);
-  border-width: 2.5px;
-  box-shadow: 0 0 0 3px rgba(255, 224, 138, 0.28), 0 0 22px rgba(255, 224, 138, 0.72);
-  animation: pulseRing 1.4s ease-in-out infinite;
+  border: 2.5px solid var(--gold);
+  background: radial-gradient(circle, rgba(255, 224, 138, 0.22), rgba(26, 24, 38, 0.88));
+  box-shadow: 0 0 0 3px rgba(255, 224, 138, 0.2), 0 0 20px rgba(255, 224, 138, 0.55);
+  animation: pulseRing 1.5s ease-in-out infinite;
   cursor: pointer;
-  z-index: 6;
+  z-index: 7;
 }
 .map-node.reachable:hover {
-  transform: translate(-50%, -50%) scale(1.18);
-  box-shadow: 0 0 0 4px rgba(255, 224, 138, 0.45), 0 0 30px rgba(255, 224, 138, 0.92);
+  transform: translate(-50%, -50%) scale(1.22);
+  background: radial-gradient(circle, rgba(255, 224, 138, 0.34), rgba(44, 36, 62, 0.94));
+  box-shadow: 0 0 0 5px rgba(255, 224, 138, 0.35), 0 0 28px rgba(255, 224, 138, 0.85);
   z-index: 9;
 }
 .map-node.route-hi:not(.reachable):not(.current) {
-  border-color: var(--gold) !important;
-  box-shadow: 0 0 18px rgba(255, 224, 138, 0.68) !important;
+  background: rgba(255, 224, 138, 0.14);
+  border-color: rgba(255, 224, 138, 0.78) !important;
+  box-shadow: 0 0 16px rgba(255, 224, 138, 0.45) !important;
   opacity: 1 !important;
   filter: none !important;
   z-index: 6;
 }
-.map-node.route-dim { opacity: 0.24 !important; }
+.map-node.route-dim { opacity: 0.2 !important; }
 
-.map-done-badge {
+/* Interactive Legend Highlight */
+.map-node.legend-hi {
+  background: radial-gradient(circle, rgba(255, 224, 138, 0.26), rgba(32, 28, 48, 0.86)) !important;
+  border: 2.5px solid var(--gold) !important;
+  box-shadow: 0 0 22px rgba(255, 224, 138, 0.75) !important;
+  transform: translate(-50%, -50%) scale(1.18);
+  opacity: 1 !important;
+  filter: none !important;
+  z-index: 8;
+}
+.map-node.legend-dim { opacity: 0.2 !important; }
+
+.map-done-stamp {
   position: absolute; top: -4px; right: -4px;
-  width: 16px; height: 16px; border-radius: 50%;
+  width: 17px; height: 17px; border-radius: 50%;
   background: #22c55e; color: #052e16;
-  font-size: 10px; font-weight: 900;
+  font-size: 10.5px; font-weight: 900;
   display: flex; align-items: center; justify-content: center;
   border: 1.5px solid #dcfce7;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
 .map-here-badge {
-  position: absolute; top: -7px; right: -7px;
-  width: 22px; height: 22px; border-radius: 50%;
+  position: absolute; top: -8px; right: -8px;
+  width: 24px; height: 24px; border-radius: 50%;
   object-fit: cover;
   background: #1a1d29;
   border: 2px solid var(--gold);
@@ -994,42 +1059,8 @@ button:not(:disabled):active { transform: scale(0.96); }
   pointer-events: none;
 }
 
-/* Crisp Pill Backdrop so Labels Never Clash with Paths */
-.map-node-lbl {
-  position: absolute;
-  bottom: -15px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 6px;
-  border-radius: 6px;
-  background: rgba(13, 15, 24, 0.92);
-  border: 1px solid rgba(183, 167, 255, 0.16);
-  font-size: 9.8px;
-  font-weight: 800;
-  line-height: 15px;
-  color: #d6dcfa;
-  white-space: nowrap;
-  text-shadow: 0 1px 2px #000;
-  pointer-events: none;
-}
-.map-node.type-boss .map-node-lbl {
-  bottom: -18px;
-  color: #ffa3ad;
-  border-color: rgba(255, 107, 122, 0.45);
-  background: rgba(34, 12, 22, 0.94);
-  font-size: 10.5px;
-  padding: 1px 8px;
-}
-.map-node.reachable .map-node-lbl,
-.map-node.route-hi .map-node-lbl {
-  color: var(--gold);
-  border-color: rgba(255, 224, 138, 0.52);
-  background: rgba(34, 26, 12, 0.95);
-}
-.map-node.unreachable .map-node-lbl { color: var(--muted); }
-
 .map-sidebar {
-  background: rgba(26, 29, 41, 0.9);
+  background: rgba(24, 27, 40, 0.92);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 12px;
@@ -1057,11 +1088,38 @@ button:not(:disabled):active { transform: scale(0.96); }
 .boss-intel-info { flex: 1; min-width: 0; }
 .boss-intel-name { font-size: 12.5px; font-weight: 900; color: #ff8e99; margin-bottom: 2px; }
 .boss-intel-desc { font-size: 10.8px; color: #e2e8ff; line-height: 1.36; }
-.map-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11.5px; }
+
+.map-legend-wrap { display: flex; flex-direction: column; gap: 6px; }
+.map-legend-head { font-size: 11px; font-weight: 800; color: var(--primary); }
+.map-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .map-legend-item {
-  display: flex; align-items: center; gap: 5px;
-  padding: 5px 7px; border-radius: 8px; background: rgba(17, 19, 28, 0.72);
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 8px; border-radius: 10px;
+  background: rgba(17, 20, 32, 0.82);
+  border: 1px solid rgba(183, 167, 255, 0.16);
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
 }
+.map-legend-item:hover, .map-legend-item.hovering {
+  border-color: rgba(255, 224, 138, 0.65);
+  background: rgba(44, 38, 62, 0.88);
+  transform: translateY(-1px);
+}
+.map-legend-item.active {
+  border-color: var(--gold);
+  background: rgba(74, 54, 18, 0.72);
+  box-shadow: 0 0 12px rgba(255, 224, 138, 0.3);
+}
+.mli-ico { width: 22px; height: 22px; flex: 0 0 22px; display: flex; align-items: center; justify-content: center; }
+.map-legend-item.type-monster .mli-ico { color: #e2c5cb; }
+.map-legend-item.type-elite .mli-ico { color: #fb923c; }
+.map-legend-item.type-event .mli-ico { color: #c4b5fd; }
+.map-legend-item.type-shop .mli-ico { color: #f6d57a; }
+.map-legend-item.type-rest .mli-ico { color: #6ee7b7; }
+.map-legend-item.type-chest .mli-ico { color: #7dd3fc; }
+.mli-txt { display: flex; flex-direction: column; line-height: 1.18; min-width: 0; }
+.mli-txt b { font-size: 11.5px; color: #f0f3ff; }
+.mli-txt small { font-size: 9.8px; color: var(--muted); }
 
 /* ========== COMBAT SCREEN ========== */
 .combat-screen {
@@ -2306,13 +2364,9 @@ button:not(:disabled):active { transform: scale(0.96); }
   display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 2px;
 }
 
-/* Laptop 720p Fit for 10-Floor Map (all 10 floors visible simultaneously!) */
+/* Laptop 720p Fit (keep generous tall scroll proportions intact!) */
 @media (max-height: 780px) {
-  .map-node { width: 38px; height: 38px; font-size: 16px; }
-  .map-node.type-boss { width: 54px; height: 54px; }
-  .map-boss-thumb { width: 42px; height: 42px; }
-  .map-node-lbl { font-size: 9px; line-height: 13px; bottom: -13px; padding: 0 5px; }
-  .map-node.type-boss .map-node-lbl { bottom: -15px; font-size: 9.8px; }
+  .map-viewport { padding: 10px 10px 16px; }
 }
 
 /* Responsive Compact Height Fit (placed BEFORE max-width:960px so narrow widths win!) */
@@ -2516,12 +2570,14 @@ button:not(:disabled):active { transform: scale(0.96); }
 
 /* Mobile Portrait Combat & HUD (<= 600px, e.g. 430x780) */
 @media (max-width: 600px) {
-  .map-screen { padding: 8px; }
-  .map-node { width: 38px; height: 38px; font-size: 16px; }
-  .map-node.type-boss { width: 54px; height: 54px; }
-  .map-boss-thumb { width: 42px; height: 42px; }
-  .map-node-lbl { font-size: 9px; padding: 0 4px; bottom: -14px; }
-  .map-floor-tag { left: 4px; font-size: 9px; padding: 1px 4px; }
+  .map-screen { padding: 6px; }
+  .map-viewport { padding: 10px 6px 14px; }
+  .map-float-ctrls { top: 8px; right: 8px; gap: 4px; }
+  .map-jump-btn { padding: 3px 8px; font-size: 10px; }
+  .map-node { width: 42px; height: 42px; }
+  .map-node.type-boss { width: 82px; height: 82px; }
+  .map-boss-thumb { width: 64px; height: 64px; }
+  .map-floor-tag { left: 6px; font-size: 9.5px; }
   .top-hud { flex-wrap: wrap; row-gap: 4px; padding: 4px 8px; }
   .hud-group { flex: 1 1 auto; justify-content: space-between; }
   .combat-banner-bar { flex-wrap: wrap; gap: 4px; }
@@ -3107,7 +3163,7 @@ const PILOTS = [
   },
   {
     id: 6, slug: 'balier', name: '巴利尔', title: '蛮牛壁垒', zodiac: '金牛座',
-    classId: 'ironclad', maxHp: 88, gold: 99, accent: '#2dd4bf',
+    classId: 'ironclad', maxHp: 86, gold: 99, accent: '#2dd4bf',
     portrait: './assets/pilots/pilot_6.png', zodiacIcon: './assets/zodiac/zodiac_6.png',
     lore: '金牛座守卫，最受士兵爱戴的星盟将军，稳重可靠，数次孤身一人断后，掩护大军撤退。',
     relicId: 'pilot_balier',
@@ -3117,7 +3173,7 @@ const PILOTS = [
   },
   {
     id: 5, slug: 'brad', name: '布莱德', title: '充能火花', zodiac: '白羊座',
-    classId: 'ironclad', maxHp: 78, gold: 99, accent: '#fb923c',
+    classId: 'ironclad', maxHp: 80, gold: 99, accent: '#fb923c',
     portrait: './assets/pilots/pilot_5.png', zodiacIcon: './assets/zodiac/zodiac_5.png',
     lore: '白羊座守卫，冲动狂放的星盟先锋，从不把任何人放在眼里。',
     relicId: 'pilot_brad',
@@ -3227,7 +3283,7 @@ const PILOTS = [
     portrait: './assets/pilots/pilot_40.png', zodiacIcon: './assets/zodiac/zodiac_40.png',
     lore: '克拉克的妹妹，柔弱害羞，从小就与哥哥相依为命，视摩根为父亲，在星盟中有着“铃兰公主”的美名。',
     relicId: 'pilot_elena',
-    starterDeck: ['wt_strike','wt_strike','wt_strike','wt_strike','wt_defend','wt_defend','wt_defend','wt_defend','wt_vigilance','sig_elena'],
+    starterDeck: ['wt_strike','wt_strike','wt_strike','wt_defend','wt_defend','wt_defend','wt_defend','wt_vigilance','wt_emptyfist','sig_elena'],
     sigCard: 'sig_elena',
     playstyle: '自带月盈奇迹 + 切换姿态回血且溢出治疗转双倍护盾，攻守一体的姿态舞者。'
   },
@@ -3237,7 +3293,7 @@ const PILOTS = [
     portrait: './assets/pilots/pilot_2.png', zodiacIcon: './assets/zodiac/zodiac_2.png',
     lore: '银河之心海盗团团长，傲娇叛逆，少女时就从豪门出走，星际间到处流传着她的故事。',
     relicId: 'pilot_victoria',
-    starterDeck: ['wt_strike','wt_strike','wt_strike','wt_strike','wt_defend','wt_defend','wt_defend','wt_defend','wt_eruption','sig_victoria'],
+    starterDeck: ['wt_strike','wt_strike','wt_strike','wt_defend','wt_defend','wt_defend','wt_defend','wt_eruption','wt_vigilance','sig_victoria'],
     sigCard: 'sig_victoria',
     playstyle: '150高额启动星币 + 战利品+35%金币 + 财富转化火力，黑市扫货暴富流！'
   }
@@ -3245,20 +3301,20 @@ const PILOTS = [
 
 const RELICS = {
   // ---- 14 Pilot Starters ----
-  pilot_roy:      { id:'pilot_roy', name:'希望之光', tier:'starter', icon:'🌟', desc:'战斗结束回复 6 HP。每第 3 回合开始随机临时升级 1 张手牌。' },
-  pilot_balier:   { id:'pilot_balier', name:'蛮牛壁垒', tier:'starter', icon:'🛡', desc:'每场战斗开始获得 12 护盾与 3 层金属化（回合末+3盾）。' },
+  pilot_roy:      { id:'pilot_roy', name:'希望之光', tier:'starter', icon:'🌟', desc:'战斗结束回复 6 HP。第 1 回合及此后每第 2 回合开始随机临时升级 1 张手牌。' },
+  pilot_balier:   { id:'pilot_balier', name:'蛮牛壁垒', tier:'starter', icon:'🛡', desc:'每场战斗开始获得 10 护盾与 2 层金属化（回合末+2盾）。' },
   pilot_brad:     { id:'pilot_brad', name:'充能火花', tier:'starter', icon:'🔥', desc:'战斗开始获得 +2 火力。具有「消耗」词条的攻击牌额外造成 +4 伤害。' },
   pilot_clark:    { id:'pilot_clark', name:'灰烬重燃', tier:'starter', icon:'💀', desc:'每消耗 1 张牌获得 3 护盾。每局首次致命伤时免死并回复至 25% HP、获得 +3 火力。' },
   pilot_lia:      { id:'pilot_lia', name:'星辰守护', tier:'starter', icon:'💠', desc:'每场战斗首回合额外抽 2 张牌。单回合每打出 3 张技能牌获得 6 护盾。' },
-  pilot_mirna:    { id:'pilot_mirna', name:'战火熄灭', tier:'starter', icon:'🦂', desc:'每场战斗开始对全体敌人施加 2 层虚弱与 3 层腐蚀。' },
+  pilot_mirna:    { id:'pilot_mirna', name:'战火熄灭', tier:'starter', icon:'🦂', desc:'每场战斗开始对全体敌人施加 1 层虚弱与 3 层腐蚀。' },
   pilot_rosina:   { id:'pilot_rosina', name:'同步本能', tier:'starter', icon:'♊', desc:'每回合首次主动弃牌时，额外抽 1 张牌并获得 1 点能量。' },
-  pilot_mar:      { id:'pilot_mar', name:'杀意领域', tier:'starter', icon:'🩸', desc:'单回合打出第 4 张牌起，本回合获得 +3 临时火力并生成 1 张「脉冲飞刃」。' },
-  pilot_natalie:  { id:'pilot_natalie', name:'能量倾泻', tier:'starter', icon:'⚡', desc:'战斗开始生成 1 枚闪电僚机。每累计激发 3 次僚机，获得 +1 能量并抽 1 牌。' },
+  pilot_mar:      { id:'pilot_mar', name:'杀意领域', tier:'starter', icon:'🩸', desc:'单回合打出第 4 张牌起，本回合获得 +2 临时火力并生成 1 张「脉冲飞刃」。' },
+  pilot_natalie:  { id:'pilot_natalie', name:'能量倾泻', tier:'starter', icon:'⚡', desc:'战斗开始生成 1 枚闪电僚机。每累计激发 2 次僚机，获得 +1 能量并抽 1 牌。' },
   pilot_tardis:   { id:'pilot_tardis', name:'连环爆破', tier:'starter', icon:'💥', desc:'战斗开始生成 1 暗影与 1 寒冰僚机。每次激发僚机额外对全体敌人造成 4 伤害。' },
   pilot_debbie:   { id:'pilot_debbie', name:'质能转化', tier:'starter', icon:'🧬', desc:'战斗开始获得 +1 聚焦。回合结束若有剩余能量，每点转化为 1 随机僚机与 4 护盾。' },
   pilot_luoji:    { id:'pilot_luoji', name:'执剑威慑', tier:'starter', icon:'⚔', desc:'战斗开始获得 3 点威慑值。每打出 1 张技能牌获得 +1 威慑值（满10进入执剑神性）。' },
   pilot_elena:    { id:'pilot_elena', name:'芳华新生', tier:'starter', icon:'🌸', desc:'开局手牌加入1张0费保留「月盈奇迹」。每回合首次切换姿态回 3 HP，溢出治疗转双倍护盾。' },
-  pilot_victoria: { id:'pilot_victoria', name:'点石成金', tier:'starter', icon:'👑', desc:'战斗金币奖励 +35%。战斗开始时，每持有 120 星币便获得 +1 火力（最多 +4）。' },
+  pilot_victoria: { id:'pilot_victoria', name:'点石成金', tier:'starter', icon:'👑', desc:'战斗金币奖励 +35%。本局每累计获得 180 星币，战斗开场永久获得 +1 火力（最多 +4，消费不掉落）。' },
 
   // ---- Common / Uncommon / Rare / Shop Relics ----
   vajra:          { id:'vajra', name:'金刚星核', tier:'common', icon:'🔺', desc:'每场战斗开始获得 +1 火力。' },
@@ -3349,7 +3405,7 @@ const HEXTECH_TIERS = {
     color: '#f0abfc',
     accent: '#38bdf8',
     glow: 'rgba(232, 121, 249, 0.58)',
-    subtitle: '规则颠覆级超频神技 · 精英与首领也将感应棱彩共鸣 (+12% HP)',
+    subtitle: '规则颠覆级超频神技 · 精英与首领也将感应棱彩共鸣 (+15% HP)',
   },
 };
 
@@ -3371,11 +3427,11 @@ const HEXTECH_AUGMENTS = {
   },
   hx_s_feather: {
     id: 'hx_s_feather', tier: 'silver', icon: '🪶', name: '羽量级战机', tag: '低费强化',
-    desc: '所有 0 费与 1 费攻击牌伤害 +2，技能牌护盾 +2！',
+    desc: '所有 0 费牌伤害/护盾 +2，所有 1 费攻击牌伤害 +2、技能牌护盾 +1！',
   },
   hx_s_windfall: {
     id: 'hx_s_windfall', tier: 'silver', icon: '💰', name: '意外之财', tag: '瞬间经济',
-    desc: '立即获得 +110 星币，且银河黑市移除卡牌费用永久 -25%。',
+    desc: '立即获得 +110 星币与 1 瓶随机药剂，且银河黑市移除卡牌费用永久 -25%。',
   },
   hx_s_item_bag: {
     id: 'hx_s_item_bag', tier: 'silver', icon: '🎁', name: '潘多拉补给箱', tag: '战备空投',
@@ -3383,27 +3439,27 @@ const HEXTECH_AUGMENTS = {
   },
   hx_s_second_wind: {
     id: 'hx_s_second_wind', tier: 'silver', icon: '🍃', name: '复苏之风', tag: '中盘续航',
-    desc: '每场战斗第 3 回合开始时，恢复 8 HP 并立即获得 +1 能量。',
+    desc: '每场战斗第 3 回合开始时，恢复 5 HP 并立即获得 +1 能量。',
   },
   hx_s_thrill: {
     id: 'hx_s_thrill', tier: 'silver', icon: '🎯', name: '狩猎律动', tag: '击杀连动',
-    desc: '每当你在战斗中击杀 1 名敌机，立即 +1 能量、抽 1 张牌并回复 3 HP！',
+    desc: '击杀敌机时 +1 能量、抽 1 牌并回 2 HP；若开场仅 1 名敌机，每第 3 回合（第 1/4/7... 回合）+1 能量并抽 1 牌！',
   },
   hx_s_ascension1: {
     id: 'hx_s_ascension1', tier: 'silver', icon: '🚀', name: '飞升协议', tag: '后期爆发',
-    desc: '每场战斗到达第 4 回合时，你立即永久获得本场 +3 火力与 +3 机动！',
+    desc: '每场战斗到达第 4 回合时，你立即永久获得本场 +2 火力与 +2 机动！',
   },
   hx_s_prep: {
     id: 'hx_s_prep', tier: 'silver', icon: '🔧', name: '战备整训', tag: '临时精炼',
-    desc: '每场战斗第 1 回合抽牌后，随机将手牌中的 2 张牌本场临时升级为 + 版本！',
+    desc: '每场战斗第 1 回合抽牌后，随机将手牌 2 张牌本场临时升级为 +，并额外获得 5 点护盾！',
   },
   hx_s_smart_shop: {
     id: 'hx_s_smart_shop', tier: 'silver', icon: '🏷️', name: '精打细算', tag: '黑市折扣',
-    desc: '银河黑市所有商品与删牌永久享 8 折，每次进入黑市额外获赠 25 星币。',
+    desc: '立即获得 +40 星币；银河黑市所有商品与删牌永久 8 折，每次进入黑市再获赠 25 星币。',
   },
   hx_s_first_aid: {
     id: 'hx_s_first_aid', tier: 'silver', icon: '🛡️', name: '护盾增幅器', tag: '防御强化',
-    desc: '你通过卡牌获得的所有护盾值永久提升 +20%（至少额外 +1 护盾）。',
+    desc: '你通过卡牌获得的所有护盾值永久提升 +15%（至少额外 +1 护盾）。',
   },
 
   // =========================================================================
@@ -3411,15 +3467,15 @@ const HEXTECH_AUGMENTS = {
   // =========================================================================
   hx_g_lotus: {
     id: 'hx_g_lotus', tier: 'gold', icon: '🪷', name: '珠光莲花', tag: '全牌暴击',
-    desc: '你的所有攻击牌获得 30% 暴击率，暴击时造成 1.6× 伤害并迸发金色爆破！',
+    desc: '你的所有攻击牌获得 35% 暴击率，暴击时造成 1.65× 伤害并迸发金色爆破！',
   },
   hx_g_compound: {
     id: 'hx_g_compound', tier: 'gold', icon: '📈', name: '利滚利', tag: '金币复利',
-    desc: '立即获得 +80 星币；每场战斗胜利后额外结算当前星币 10% 的复利（单次最高 +50）！',
+    desc: '立即获得 +80 星币；每场战斗胜利后额外结算当前星币 10% 的复利（单次最高 +45）！',
   },
   hx_g_golden_ticket: {
     id: 'hx_g_golden_ticket', tier: 'gold', icon: '🎫', name: '黄金门票', tag: '选牌与返现',
-    desc: '战斗战利品选牌扩展为 4 选 1！在银河黑市购物时有 50% 概率触发免单返现 60% 星币。',
+    desc: '立即获得 +80 星币，战利品选牌扩展为 4 选 1！黑市购物时有 50% 概率触发返现 50% 星币。',
   },
   hx_g_double_trouble: {
     id: 'hx_g_double_trouble', tier: 'gold', icon: '👯', name: '双倍麻烦', tag: '双重连射',
@@ -3427,11 +3483,11 @@ const HEXTECH_AUGMENTS = {
   },
   hx_g_last_stand: {
     id: 'hx_g_last_stand', tier: 'gold', icon: '🔥', name: '背水一战', tag: '免死觉醒',
-    desc: '首次濒死时免死并回复至 35% 最大生命，随后整局永久获得 +3 火力、+3 机动与每回合 +1 能量！',
+    desc: '首次濒死时免死并回复至 30% 最大生命（当场 +2 能量与 15 护盾），随后整局永久 +2 火力、+2 机动！',
   },
   hx_g_binary: {
     id: 'hx_g_binary', tier: 'gold', icon: '📡', name: '二进制空投', tag: '免费金卡',
-    desc: '每场战斗第 1 回合向手牌空投 1 张本回合 0 费的随机本职业稀有金卡！',
+    desc: '每场战斗第 1 回合获得 +1 能量，并向手牌空投 1 张本回合 0 费的随机本职业稀有升级金卡（+）！',
   },
   hx_g_smithy: {
     id: 'hx_g_smithy', tier: 'gold', icon: '⚒️', name: '活体锻炉', tag: '持续锻造',
@@ -3439,7 +3495,7 @@ const HEXTECH_AUGMENTS = {
   },
   hx_g_vamp: {
     id: 'hx_g_vamp', tier: 'gold', icon: '🩸', name: '星界赐福 II', tag: '战中汲取',
-    desc: '战斗中每累计造成 35 点伤害，立即回复 2 HP（单场上限 14 HP）并获得 3 点护盾！',
+    desc: '战斗中每累计造成 45 点伤害，立即回复 2 HP（单场上限 10 HP）并获得 2 点护盾！',
   },
   hx_g_axiom: {
     id: 'hx_g_axiom', tier: 'gold', icon: '🌀', name: '公理圆弧', tag: '连击永动',
@@ -3451,19 +3507,19 @@ const HEXTECH_AUGMENTS = {
   },
   hx_g_class_iron: {
     id: 'hx_g_class_iron', tier: 'gold', icon: '🌋', name: '铁壁过载', tag: '铁壁专精', classBias: 'ironclad',
-    desc: '每当你消耗 1 张牌，对全体敌人造成 6 点伤害并获得 +1 临时火力；若回合初保有护盾再 +4 护盾。',
+    desc: '战斗首回合获得 4 护盾并加入 1 张 0 费「钢铁毅力」；每消耗 1 张牌对全体造成 5 伤害并 +3 护盾！',
   },
   hx_g_class_silent: {
     id: 'hx_g_class_silent', tier: 'gold', icon: '🗡️', name: '毒刃风暴', tag: '幽影专精', classBias: 'silent',
-    desc: '每回合开始向手牌加入 1 张「脉冲飞刃+」；每次打出 0 费牌或弃牌时对随机敌机施加 2 层腐蚀！',
+    desc: '每回合开始向手牌加入 1 张「脉冲飞刃」；打出 0 费牌或弃牌时对随机敌机施加 1 层腐蚀（每回合最多 3 次）！',
   },
   hx_g_class_defect: {
     id: 'hx_g_class_defect', tier: 'gold', icon: '💠', name: '矩阵超频', tag: '星核专精', classBias: 'defect',
-    desc: '每场战斗开始永久 +1 僚机槽位、+2 聚焦，并立即生成 1 枚寒冰僚机！',
+    desc: '每场战斗开始永久 +1 僚机槽位、+1 聚焦，并立即生成 1 枚寒冰僚机！',
   },
   hx_g_class_watcher: {
     id: 'hx_g_class_watcher', tier: 'gold', icon: '☯️', name: '神谕律动', tag: '神谕专精', classBias: 'watcher',
-    desc: '每次切换姿态立即获得 +4 护盾、+2 威慑值，并额外抽 1 张牌（每回合最多抽 2 张）！',
+    desc: '每次切换姿态立即获得 +3 护盾与 +1 威慑值，且每回合首次切换姿态额外抽 1 张牌！',
   },
 
   // =========================================================================
@@ -3471,47 +3527,47 @@ const HEXTECH_AUGMENTS = {
   // =========================================================================
   hx_p_jeweled_gauntlet: {
     id: 'hx_p_jeweled_gauntlet', tier: 'prismatic', icon: '💎', name: '珠光莲花 III', tag: '终极暴击',
-    desc: '所有攻击伤害获得 55% 暴击率与 2.0× 双倍暴伤！每次暴击还会额外为你充能 2 点护盾！',
+    desc: '所有攻击伤害获得 55% 暴击率与 1.9× 暴伤！每次暴击还会额外为你充能 3 点护盾！',
   },
   hx_p_urf: {
     id: 'hx_p_urf', tier: 'prismatic', icon: '⚡', name: '无限火力', tag: '全维超频',
-    desc: '每回合基础能量永久 +1、抽牌数永久 +1！且每回合打出第 3 张牌后，随机 1 张手牌本回合变为 0 费！',
+    desc: '每回合基础能量永久 +1！且每回合打出第 3 张牌后，随机 1 张手牌本回合费用变为 0！',
   },
   hx_p_level_up: {
     id: 'hx_p_level_up', tier: 'prismatic', icon: '🌟', name: '升级咯！', tag: '全库升金',
-    desc: '立即将牌库中所有可升级卡牌全部永久升级为 +！且此后获得的一切新牌均自动升级为 +！',
+    desc: '立即将牌库所有可升级牌永久升级为 +，此后新牌均自动升级+；且每场首回合额外抽 1 张牌！',
   },
   hx_p_cruel_pact: {
     id: 'hx_p_cruel_pact', tier: 'prismatic', icon: '🩸', name: '残酷契约', tag: '血换神装',
-    desc: '立即支付 15% 当前生命，立刻夺取 2 件随机稀有星核遗物 + 150 星币 + 战斗永久开场 +4 火力！',
+    desc: '立即支付 20% 最大生命（至少保留 1 HP），夺取 1 稀有 + 1 非普通遗物、120 星币与开场永久 +3 火力！',
   },
   hx_p_think_fast: {
     id: 'hx_p_think_fast', tier: 'prismatic', icon: '⏱️', name: '伺机待发·棱彩', tag: '首轮零费',
-    desc: '每场战斗第 1 回合额外抽 2 张牌，且首回合抽到的全部手牌费用临时归 0！',
+    desc: '每场首回合抽 +2 张牌且全部手牌本回合 0 费！此后每第 4 回合随机 1 张手牌本回合费用归 0！',
   },
   hx_p_march: {
     id: 'hx_p_march', tier: 'prismatic', icon: '🌠', name: '进化之路', tag: '无限成长',
-    desc: '每攀登 1 层楼层：最大生命 +2、随机永久升级 1 张牌！战斗中永久获得 (1 + 当前层数÷4) 点火力！',
+    desc: '每攀登 2 层楼层：最大生命 +2 并随机永久升级 1 张牌！战斗中永久获得 (1 + 当前层数÷6) 点火力！',
   },
   hx_p_prism_ticket: {
     id: 'hx_p_prism_ticket', tier: 'prismatic', icon: '👑', name: '棱彩黑市VIP', tag: '财富霸主',
-    desc: '立即获得 +220 星币，银河黑市全场 5 折！且每赢下 2 场战斗必定额外空投 1 件星核遗物！',
+    desc: '立即获得 +200 星币与 1 件随机非普通/稀有遗物，黑市全场 5 折！每胜 3 场再空投 1 件星核遗物！',
   },
   hx_p_echo_matrix: {
     id: 'hx_p_echo_matrix', tier: 'prismatic', icon: '🪞', name: '回响矩阵', tag: '永久双发',
-    desc: '永久内置「回响形态」（每回合首张牌自动释放 2 次！），且所有 2 费及以上重型牌伤害与护盾 +25%！',
+    desc: '永久内置「回响形态」（每回合首张牌自动释放 2 次！），且所有 2 费及以上重型牌伤害与护盾 +15%！',
   },
   hx_p_glass_cannon: {
     id: 'hx_p_glass_cannon', tier: 'prismatic', icon: '☄️', name: '超新星重炮', tag: '极致核爆',
-    desc: '你的所有攻击伤害永久 +50%，开场直接对全体敌人降下 15 点轨道轰炸！（代价：开场自身 1 层易伤）',
+    desc: '所有攻击伤害永久 +40%，开场直接对全体敌人降下 14 点轨道轰炸！（代价：开场自身 1 层易伤）',
   },
   hx_p_fortress_god: {
     id: 'hx_p_fortress_god', tier: 'prismatic', icon: '🏰', name: '天穹壁垒', tag: '不灭要塞',
-    desc: '永久内置「星穹壁垒」（护盾回合初永不消失）且回合末自动 +10 护盾；护盾 ≥ 25 时攻击伤害 +50%！',
+    desc: '永久内置「星穹壁垒」（护盾回合初永不消失）且回合末自动 +7 护盾；护盾 ≥ 25 时攻击伤害 +35%！',
   },
   hx_p_divine_oracle: {
     id: 'hx_p_divine_oracle', tier: 'prismatic', icon: '☀️', name: '星神降临', tag: '神性连发',
-    desc: '每场战斗开场自带 6 点威慑值，此后每打出任意 1 张牌均 +1 威慑值（满 10 自动进入 3 倍伤执剑神性）！',
+    desc: '每场战斗开场自带 4 点威慑值，此后每累计打出 2 张牌获得 +1 威慑值（满 10 自动进入 3 倍伤执剑神性）！',
   },
   hx_p_pandora_relics: {
     id: 'hx_p_pandora_relics', tier: 'prismatic', icon: '🧰', name: '潘多拉星核库', tag: '军火狂潮',
@@ -3530,9 +3586,9 @@ const CARDS = {
   // =========================================================================
   sig_roy: {
     id:'sig_roy', name:'希望觉醒', cls:'ironclad', rarity:'special', type:'attack', target:'enemy', icon:'🌟',
-    cost:1, dmg:8, up:{ dmg:11 },
+    cost:1, dmg:9, up:{ dmg:13 },
     desc:'造成 {dmg} 伤害。随机将手牌 1 张牌本场升级为 +，抽 1 张牌。',
-    fx: (ctx, u) => { ctx.hitTarget(u ? 11 : 8); ctx.upgradeRandomHand(1); ctx.draw(1); }
+    fx: (ctx, u) => { ctx.hitTarget(u ? 13 : 9); ctx.upgradeRandomHand(1); ctx.draw(1); }
   },
   sig_balier: {
     id:'sig_balier', name:'蛮牛冲撞', cls:'ironclad', rarity:'special', type:'attack', target:'enemy', icon:'🐂',
@@ -3542,10 +3598,10 @@ const CARDS = {
   },
   sig_brad: {
     id:'sig_brad', name:'高能爆弹', cls:'ironclad', rarity:'special', type:'attack', target:'all', icon:'💣',
-    cost:1, dmg:10, exhaust:true, up:{ dmg:15 },
+    cost:1, dmg:12, exhaust:true, up:{ dmg:17 },
     desc:'对全体造成 {dmg} 伤害并施加 1 层易伤，抽 1 张牌。消耗。',
     descUp:'对全体造成 {dmg} 伤害并施加 <span class="val-up">2</span> 层易伤，抽 1 张牌。消耗。',
-    fx: (ctx, u) => { ctx.hitAll(u ? 15 : 10); ctx.debuffAll('vuln', u ? 2 : 1); ctx.draw(1); }
+    fx: (ctx, u) => { ctx.hitAll(u ? 17 : 12); ctx.debuffAll('vuln', u ? 2 : 1); ctx.draw(1); }
   },
   sig_clark: {
     id:'sig_clark', name:'灰烬协议', cls:'ironclad', rarity:'special', type:'skill', target:'self', icon:'🔥',
@@ -3644,18 +3700,28 @@ const CARDS = {
   },
   sig_elena: {
     id:'sig_elena', name:'铃兰绽放', cls:'watcher', rarity:'special', type:'attack', target:'enemy', icon:'🌸',
-    cost:1, dmg:7, up:{ dmg:10, m:6 },
-    desc:'造成 {dmg} 伤害，回复 {m} HP（溢出转双倍盾），进入「暴走」姿态。',
+    cost:1, dmg:8, up:{ dmg:11, m:6 },
+    desc:'造成 {dmg} 伤害，回复 {m} HP（溢出转双倍盾）。若已在「暴走」改为退出姿态并抽 1 张牌，否则进入「暴走」。',
     m: u => u ? 6 : 4,
-    fx: (ctx, u) => { ctx.hitTarget(u ? 10 : 7); ctx.healPlayer(u ? 6 : 4); ctx.enterStance('wrath'); }
+    fx: (ctx, u) => {
+      ctx.hitTarget(u ? 11 : 8);
+      ctx.healPlayer(u ? 6 : 4, true);
+      if (ctx.combat.stance === 'wrath') {
+        ctx.enterStance('none');
+        ctx.draw(1);
+      } else {
+        ctx.enterStance('wrath');
+      }
+    }
   },
   sig_victoria: {
     id:'sig_victoria', name:'银河掠夺', cls:'watcher', rarity:'special', type:'attack', target:'enemy', icon:'💰',
-    cost:1, dmg:9, retain:true, up:{ dmg:13, m:20 },
-    desc:'保留。造成 {dmg} 伤害，获得 {m} 星币（若斩杀则翻倍）。',
+    cost:1, dmg:10, blk:4, retain:true, up:{ dmg:14, blk:6, m:20 },
+    desc:'保留。造成 {dmg} 伤害并获得 {blk} 护盾，同时获取 {m} 星币（若斩杀则星币翻倍）。',
     m: u => u ? 20 : 12,
     fx: (ctx, u) => {
-      const killed = ctx.hitTarget(u ? 13 : 9);
+      const killed = ctx.hitTarget(u ? 14 : 10);
+      ctx.gainBlock(u ? 6 : 4);
       const g = (u ? 20 : 12) * (killed ? 2 : 1);
       ctx.gainGold(g);
     }
@@ -3822,6 +3888,7 @@ const CARDS = {
 function getCardDef(id) { return CARDS[id]; }
 
 function getCardCost(inst, combat) {
+  if (!inst) return 0;
   const def = CARDS[inst.id];
   if (!def) return 0;
   if (def.unplayable || def.cost === -1) return -1;
@@ -3913,15 +3980,15 @@ const ENEMY_TEMPLATES = {
 
   // ===== ACT 1 ELITES =====
   elite_nob: {
-    id:'elite_nob', name:'暗红猛攻舰 [精英]', sprite:'./assets/enemies/gunship_b.png', hp:[82,88], isElite:true,
+    id:'elite_nob', name:'暗红猛攻舰 [精英]', sprite:'./assets/enemies/gunship_b.png', hp:[74,80], isElite:true,
     nextIntent(e, turn) {
       if (turn === 1) return { type:'buff', label:'狂怒咆哮', desc:'获得【激怒2】：你每打技能牌它+2火力！', fn: c => c.enemyGainStatus(e,'enrage',2) };
-      if (turn % 3 === 2) return { type:'atk_debuff', dmg:14, label:'碎颅重锤', desc:'14伤 + 2层易伤', fn: c => { c.enemyAttack(e,14); c.debuffPlayer('vuln',2); } };
-      return { type:'atk', dmg:16, label:'猛烈突击', fn: c => c.enemyAttack(e,16) };
+      if (turn % 3 === 2) return { type:'atk_debuff', dmg:12, label:'碎颅重锤', desc:'12伤 + 2层易伤', fn: c => { c.enemyAttack(e,12); c.debuffPlayer('vuln',2); } };
+      return { type:'atk', dmg:14, label:'猛烈突击', fn: c => c.enemyAttack(e,14) };
     }
   },
   elite_sentry: {
-    id:'elite_sentry', name:'哨兵炮塔 [精英]', sprite:'./assets/enemies/interceptor.png', hp:[38,42], isElite:true,
+    id:'elite_sentry', name:'哨兵炮塔 [精英]', sprite:'./assets/enemies/interceptor.png', hp:[35,39], isElite:true,
     init(e) { e.status.artifact = 1; },
     nextIntent(e, turn) {
       const odd = (turn + (e.slotIndex || 0)) % 2 === 1;
@@ -3930,7 +3997,7 @@ const ENEMY_TEMPLATES = {
     }
   },
   elite_lagavulin: {
-    id:'elite_lagavulin', name:'休眠磁环堡垒 [精英]', sprite:'./assets/enemies/ring_elite.png', hp:[96,104], isElite:true,
+    id:'elite_lagavulin', name:'休眠磁环堡垒 [精英]', sprite:'./assets/enemies/ring_elite.png', hp:[88,94], isElite:true,
     init(e) { e.status.metallicize = 8; e.asleep = 3; },
     onDamaged(e) { if (e.asleep > 0) { e.asleep = 0; e.status.metallicize = 0; } },
     nextIntent(e, turn) {
@@ -3938,39 +4005,39 @@ const ENEMY_TEMPLATES = {
         return { type:'sleep', label:`休眠充能 (${e.asleep})`, desc:'受到血量伤害或倒计时结束苏醒！', fn: () => { e.asleep--; if(e.asleep<=0) e.status.metallicize=0; } };
       }
       if (turn % 3 === 0) return { type:'debuff', label:'虹吸力场', desc:'永久降低你 1 火力与 1 机动！', fn: c => { c.debuffPlayer('str', -1); c.debuffPlayer('dex', -1); } };
-      return { type:'atk', dmg:16, label:'磁能重击', fn: c => c.enemyAttack(e, 16) };
+      return { type:'atk', dmg:14, label:'磁能重击', fn: c => c.enemyAttack(e, 14) };
     }
   },
 
   // ===== ACT 1 BOSSES =====
   boss_hexaghost: {
-    id:'boss_hexaghost', name:'六芒星焚毁者 [第1幕首领]', sprite:'./assets/enemies/boss_hexa.png', hp:[215,225], isBoss:true,
+    id:'boss_hexaghost', name:'六芒星焚毁者 [第1幕首领]', sprite:'./assets/enemies/boss_hexa.png', hp:[185,195], isBoss:true,
     nextIntent(e, turn, c) {
       if (turn === 1) return { type:'buff', label:'六芒点亮', desc:'下回合将依据你当前生命值发动六连炙烤！', fn: () => {} };
       if (turn === 2) {
-        const per = Math.max(2, Math.floor(c.player.hp / 12) + 1);
+        const per = Math.max(2, Math.floor(c.player.hp / 15) + 1);
         return { type:'atk', dmg:per, hits:6, label:'六芒分炎', desc:`按当前HP比例发动 ${per}×6 打击！`, fn: ctx => { for(let i=0;i<6;i++) ctx.enemyAttack(e, per); } };
       }
       const cyc = (turn - 3) % 6;
       if (cyc === 0 || cyc === 3) return { type:'atk_debuff', dmg:6, label:'灼炎射线', desc:'6伤 + 1张系统灼伤', fn: ctx => { ctx.enemyAttack(e,6); ctx.addCardToDiscard('st_burn'); } };
       if (cyc === 1 || cyc === 4) return { type:'atk', dmg:5, hits:2, label:'双星撞击', fn: ctx => { ctx.enemyAttack(e,5); ctx.enemyAttack(e,5); } };
-      if (cyc === 2) return { type:'buff_blk', blk:12, label:'恒星聚炎', desc:'+2 火力，+12 护盾', fn: ctx => { ctx.enemyGainStatus(e,'str',2); ctx.enemyGainBlock(e,12); } };
+      if (cyc === 2) return { type:'buff_blk', blk:12, label:'恒星聚炎', desc:'+1 火力，+12 护盾', fn: ctx => { ctx.enemyGainStatus(e,'str',1); ctx.enemyGainBlock(e,12); } };
       return { type:'atk_debuff', dmg:3, hits:6, label:'地狱熔炉', desc:'3×6 伤 + 洗入 2 张高热灼伤+！', fn: ctx => { for(let i=0;i<6;i++) ctx.enemyAttack(e,3); ctx.addCardToDiscard('st_burn_p'); ctx.addCardToDiscard('st_burn_p'); } };
     }
   },
   boss_guardian: {
-    id:'boss_guardian', name:'重装守护者 Mk-IV [第1幕首领]', sprite:'./assets/enemies/boss_guard.png', hp:[210,220], isBoss:true,
-    init(e) { e.mode = 'offense'; e.modeShiftMax = 34; e.modeShift = 34; },
+    id:'boss_guardian', name:'重装守护者 Mk-IV [第1幕首领]', sprite:'./assets/enemies/boss_guard.png', hp:[180,190], isBoss:true,
+    init(e) { e.mode = 'offense'; e.modeShiftMax = 26; e.modeShift = 26; },
     onDamaged(e, dmg, c) {
       if (e.mode === 'offense') {
         e.modeShift -= dmg;
         if (e.modeShift <= 0) {
           e.mode = 'defense';
-          e.status.thorns = (e.status.thorns || 0) + 3;
-          c.enemyGainBlock(e, 20);
+          e.status.thorns = (e.status.thorns || 0) + 2;
+          c.enemyGainBlock(e, 18);
           e.defTurn = 0;
-          e.intent = { type:'atk', dmg:9, label:'防御展开·铁幕反击', desc:'已切换防御形态(+3反伤,+20盾)！', fn: ctx => ctx.enemyAttack(e, 9) };
-          c.log(`${e.name} 触发形态切换！进入防御姿态并获得 20 护盾与 3 反伤！`);
+          e.intent = { type:'atk', dmg:9, label:'防御展开·铁幕反击', desc:'已切换防御形态(+2反伤,+18盾)！', fn: ctx => ctx.enemyAttack(e, 9) };
+          c.log(`${e.name} 触发形态切换！进入防御姿态并获得 18 护盾与 2 反伤！`);
         }
       }
     },
@@ -3979,18 +4046,18 @@ const ENEMY_TEMPLATES = {
         e.defTurn = (e.defTurn || 0) + 1;
         if (e.defTurn === 1) return { type:'atk', dmg:9, label:'铁甲滚压', fn: c => c.enemyAttack(e, 9) };
         return {
-          type:'atk', dmg:8, hits:2, label:'双联猛击·切换攻态',
-          desc:'8×2 伤害并解除反伤恢复进攻形态',
+          type:'atk', dmg:7, hits:2, label:'双联猛击·切换攻态',
+          desc:'7×2 伤害并解除反伤恢复进攻形态',
           fn: c => {
-            c.enemyAttack(e,8); c.enemyAttack(e,8);
+            c.enemyAttack(e,7); c.enemyAttack(e,7);
             e.mode = 'offense'; e.status.thorns = 0;
-            e.modeShiftMax += 10; e.modeShift = e.modeShiftMax;
+            e.modeShiftMax += 8; e.modeShift = e.modeShiftMax;
           }
         };
       }
       const cyc = (turn - 1) % 4;
-      if (cyc === 0) return { type:'blk', blk:9, label:'能量充能', fn: c => c.enemyGainBlock(e, 9) };
-      if (cyc === 1) return { type:'atk', dmg:28, label:'歼星重炮', desc:'极高单发重炮！累积伤害打断其形态！', fn: c => c.enemyAttack(e, 28) };
+      if (cyc === 0) return { type:'blk', blk:7, label:'能量充能', fn: c => c.enemyGainBlock(e, 7) };
+      if (cyc === 1) return { type:'atk', dmg:24, label:'歼星重炮', desc:'高伤单发重炮！累积伤害打断其形态！', fn: c => c.enemyAttack(e, 24) };
       if (cyc === 2) return { type:'debuff', label:'排热脉冲', desc:'施加 2 虚弱 + 2 易伤', fn: c => { c.debuffPlayer('weak',2); c.debuffPlayer('vuln',2); } };
       return { type:'atk', dmg:5, hits:4, label:'旋风扫射', fn: c => { for(let i=0;i<4;i++) c.enemyAttack(e, 5); } };
     }
@@ -4015,10 +4082,10 @@ const ENEMY_TEMPLATES = {
     }
   },
   byrd: {
-    id:'byrd', name:'暗星蜂群机', sprite:'./assets/enemies/scout_b.png', hp:[28,33],
+    id:'byrd', name:'暗星蜂群机', sprite:'./assets/enemies/scout_b.png', hp:[22,26],
     nextIntent(e, turn) {
-      if (turn % 3 === 0) return { type:'buff', label:'编队齐鸣', desc:'+2 火力', fn: c => c.enemyGainStatus(e,'str',2) };
-      return { type:'atk', dmg:2, hits:4, label:'速射蜂群', fn: c => { for(let i=0;i<4;i++) c.enemyAttack(e,2); } };
+      if (turn % 3 === 0) return { type:'buff', label:'编队齐鸣', desc:'+1 火力', fn: c => c.enemyGainStatus(e,'str',1) };
+      return { type:'atk', dmg:2, hits:3, label:'速射蜂群', fn: c => { for(let i=0;i<3;i++) c.enemyAttack(e,2); } };
     }
   },
   centurion: {
@@ -4042,40 +4109,40 @@ const ENEMY_TEMPLATES = {
 
   // ===== ACT 2 ELITES =====
   elite_slaver_r: {
-    id:'elite_slaver_r', name:'暗星枷锁舰 [精英]', sprite:'./assets/enemies/striker.png', hp:[48,54], isElite:true,
+    id:'elite_slaver_r', name:'暗星枷锁舰 [精英]', sprite:'./assets/enemies/striker.png', hp:[44,48], isElite:true,
     nextIntent(e, turn) {
-      if (turn === 1) return { type:'atk', dmg:12, label:'突袭穿刺', fn: c => c.enemyAttack(e,12) };
+      if (turn === 1) return { type:'atk', dmg:10, label:'突袭穿刺', fn: c => c.enemyAttack(e,10) };
       if (turn === 2) return { type:'atk_debuff', dmg:8, label:'破甲锁链', desc:'8伤 + 2层易伤', fn: c => { c.enemyAttack(e,8); c.debuffPlayer('vuln',2); } };
-      return { type:'atk', dmg:13, label:'连环斩击', fn: c => c.enemyAttack(e,13) };
+      return { type:'atk', dmg:12, label:'连环斩击', fn: c => c.enemyAttack(e,12) };
     }
   },
   elite_slaver_m: {
-    id:'elite_slaver_m', name:'暗星督战队 [精英]', sprite:'./assets/enemies/gunship_b.png', hp:[56,62], isElite:true,
+    id:'elite_slaver_m', name:'暗星督战队 [精英]', sprite:'./assets/enemies/gunship_b.png', hp:[50,56], isElite:true,
     nextIntent(e, turn) {
-      return { type:'atk_debuff', dmg:9, label:'裂伤鞭笞', desc:'9伤 + 1张装甲破损', fn: c => { c.enemyAttack(e,9); c.addCardToDiscard('st_wound'); } };
+      return { type:'atk_debuff', dmg:8, label:'裂伤鞭笞', desc:'8伤 + 1张装甲破损', fn: c => { c.enemyAttack(e,8); c.addCardToDiscard('st_wound'); } };
     }
   },
   elite_slaver_b: {
-    id:'elite_slaver_b', name:'暗星干扰舰 [精英]', sprite:'./assets/enemies/interceptor.png', hp:[46,52], isElite:true,
+    id:'elite_slaver_b', name:'暗星干扰舰 [精英]', sprite:'./assets/enemies/interceptor.png', hp:[42,46], isElite:true,
     nextIntent(e, turn) {
       if (turn % 2 === 0) return { type:'atk_debuff', dmg:8, label:'力场压制', desc:'8伤 + 2层虚弱', fn: c => { c.enemyAttack(e,8); c.debuffPlayer('weak',2); } };
-      return { type:'atk', dmg:12, label:'激光突刺', fn: c => c.enemyAttack(e,12) };
+      return { type:'atk', dmg:10, label:'激光突刺', fn: c => c.enemyAttack(e,10) };
     }
   },
   elite_stabbing: {
-    id:'elite_stabbing', name:'极速穿刺机 [精英]', sprite:'./assets/enemies/cyber_elite.png', hp:[152,162], isElite:true,
+    id:'elite_stabbing', name:'极速穿刺机 [精英]', sprite:'./assets/enemies/cyber_elite.png', hp:[136,146], isElite:true,
     init(e) { e.stabCount = 2; },
     nextIntent(e, turn) {
-      if (turn % 3 === 0) return { type:'atk', dmg:20, label:'单发贯通', desc:'20伤（若掉血则洗入伤口）', fn: c => { if(c.enemyAttack(e,20)>0) c.addCardToDiscard('st_wound'); } };
+      if (turn % 3 === 0) return { type:'atk', dmg:18, label:'单发贯通', desc:'18伤（若掉血则洗入伤口）', fn: c => { if(c.enemyAttack(e,18)>0) c.addCardToDiscard('st_wound'); } };
       const hits = e.stabCount;
       return {
-        type:'atk', dmg:6, hits, label:`极速连刺 ×${hits}`,
-        desc:`6×${hits} 伤（每回合次数递增！掉血洗入伤口）`,
+        type:'atk', dmg:5, hits, label:`极速连刺 ×${hits}`,
+        desc:`5×${hits} 伤（每回合次数递增！掉血洗入伤口）`,
         fn: c => {
           let hpLost = 0;
-          for(let i=0;i<hits;i++) hpLost += c.enemyAttack(e, 6);
+          for(let i=0;i<hits;i++) hpLost += c.enemyAttack(e, 5);
           if (hpLost > 0) c.addCardToDiscard('st_wound');
-          e.stabCount = Math.min(7, e.stabCount + 1);
+          e.stabCount = Math.min(6, e.stabCount + 1);
         }
       };
     }
@@ -4083,42 +4150,42 @@ const ENEMY_TEMPLATES = {
 
   // ===== ACT 2 BOSSES =====
   boss_collector: {
-    id:'boss_collector', name:'量子收藏家 [第2幕首领]', sprite:'./assets/enemies/boss_archon.png', hp:[270,285], isBoss:true,
+    id:'boss_collector', name:'量子收藏家 [第2幕首领]', sprite:'./assets/enemies/boss_archon.png', hp:[235,250], isBoss:true,
     nextIntent(e, turn, c) {
       const minions = c.aliveEnemies().filter(en => en !== e).length;
       if (turn === 1 || (minions === 0 && turn % 3 === 1)) {
         return { type:'summon', label:'召唤星火侍从', desc:'召唤 2 台护卫机！', fn: ctx => { ctx.spawnEnemy('torch_head'); ctx.spawnEnemy('torch_head'); } };
       }
       if (turn === 4) {
-        return { type:'debuff', label:'终极量子诅咒', desc:'施加 3 虚弱 + 3 脆弱 + 3 易伤！', fn: ctx => { ctx.debuffPlayer('weak',3); ctx.debuffPlayer('frail',3); ctx.debuffPlayer('vuln',3); } };
+        return { type:'debuff', label:'终极量子诅咒', desc:'施加 2 虚弱 + 2 脆弱 + 2 易伤！', fn: ctx => { ctx.debuffPlayer('weak',2); ctx.debuffPlayer('frail',2); ctx.debuffPlayer('vuln',2); } };
       }
       if (turn % 3 === 0) {
-        return { type:'buff_blk', blk:15, label:'收藏家号令', desc:'全体友军 +3 火力，自身 +15 护盾', fn: ctx => { ctx.enemyGainBlock(e,15); ctx.aliveEnemies().forEach(en=>ctx.enemyGainStatus(en,'str',3)); } };
+        return { type:'buff_blk', blk:12, label:'收藏家号令', desc:'全体友军 +2 火力，自身 +12 护盾', fn: ctx => { ctx.enemyGainBlock(e,12); ctx.aliveEnemies().forEach(en=>ctx.enemyGainStatus(en,'str',2)); } };
       }
-      return { type:'atk', dmg:18, label:'星炎冲击', fn: ctx => ctx.enemyAttack(e,18) };
+      return { type:'atk', dmg:16, label:'星炎冲击', fn: ctx => ctx.enemyAttack(e,16) };
     }
   },
   torch_head: {
-    id:'torch_head', name:'星火护卫机', sprite:'./assets/enemies/scout.png', hp:[34,38],
+    id:'torch_head', name:'星火护卫机', sprite:'./assets/enemies/scout.png', hp:[30,34],
     nextIntent(e) { return { type:'atk', dmg:7, label:'火焰冲撞', fn: c => c.enemyAttack(e,7) }; }
   },
   boss_automaton: {
-    id:'boss_automaton', name:'超能战神机甲 [第2幕首领]', sprite:'./assets/enemies/boss_auto.png', hp:[285,300], isBoss:true,
+    id:'boss_automaton', name:'超能战神机甲 [第2幕首领]', sprite:'./assets/enemies/boss_auto.png', hp:[250,265], isBoss:true,
     init(e) { e.status.artifact = 3; },
     nextIntent(e, turn) {
       const cyc = (turn - 1) % 7;
       if (cyc === 0) return { type:'summon', label:'部署量子球体', desc:'召唤 2 台充能护盾球', fn: c => { c.spawnEnemy('bronze_orb'); c.spawnEnemy('bronze_orb'); } };
       if (cyc === 1 || cyc === 3) return { type:'atk', dmg:8, hits:2, label:'双联脉冲', fn: c => { c.enemyAttack(e,8); c.enemyAttack(e,8); } };
-      if (cyc === 2 || cyc === 4) return { type:'buff_blk', blk:12, label:'核心增压', desc:'+3 火力，+12 护盾', fn: c => { c.enemyGainStatus(e,'str',3); c.enemyGainBlock(e,12); } };
-      if (cyc === 5) return { type:'atk', dmg:45, label:'⚠ 超能毁灭炮', desc:'超致命 45 点高能主炮！务必叠满护盾！下回合将过热宕机。', fn: c => c.enemyAttack(e,45) };
+      if (cyc === 2 || cyc === 4) return { type:'buff_blk', blk:10, label:'核心增压', desc:'+2 火力，+10 护盾', fn: c => { c.enemyGainStatus(e,'str',2); c.enemyGainBlock(e,10); } };
+      if (cyc === 5) return { type:'atk', dmg:40, label:'⚠ 超能毁灭炮', desc:'超致命 40 点高能主炮！务必叠满护盾！下回合将过热宕机。', fn: c => c.enemyAttack(e,40) };
       return { type:'sleep', label:'⚡ 核心过热宕机', desc:'超能毁灭炮后过热宕机，本回合无法行动！抓住时机全力反击！', fn: () => {} };
     }
   },
   bronze_orb: {
-    id:'bronze_orb', name:'青铜充能球', sprite:'./assets/enemies/scout_b.png', hp:[42,48],
+    id:'bronze_orb', name:'青铜充能球', sprite:'./assets/enemies/scout_b.png', hp:[36,42],
     nextIntent(e, turn) {
-      if (turn % 2 === 0) return { type:'blk', blk:12, label:'支援护盾', desc:'为首领提供 12 护盾', fn: c => { const b=c.aliveEnemies().find(x=>x.isBoss)||e; c.enemyGainBlock(b,12); } };
-      return { type:'atk', dmg:8, label:'激光束', fn: c => c.enemyAttack(e,8) };
+      if (turn % 2 === 0) return { type:'blk', blk:10, label:'支援护盾', desc:'为首领提供 10 护盾', fn: c => { const b=c.aliveEnemies().find(x=>x.isBoss)||e; c.enemyGainBlock(b,10); } };
+      return { type:'atk', dmg:7, label:'激光束', fn: c => c.enemyAttack(e,7) };
     }
   },
 
@@ -4157,7 +4224,7 @@ const ENEMY_TEMPLATES = {
 
   // ===== ACT 3 ELITES =====
   elite_gianthead: {
-    id:'elite_gianthead', name:'时空巨首 [第3幕精英]', sprite:'./assets/enemies/ring_elite.png', hp:[310,330], isElite:true,
+    id:'elite_gianthead', name:'时空巨首 [第3幕精英]', sprite:'./assets/enemies/ring_elite.png', hp:[275,295], isElite:true,
     init(e) { e.status.slow = 1; e.countdown = 4; },
     nextIntent(e, turn) {
       if (e.countdown > 1) {
@@ -4169,7 +4236,7 @@ const ENEMY_TEMPLATES = {
     }
   },
   elite_nemesis: {
-    id:'elite_nemesis', name:'虚空幻影 [第3幕精英]', sprite:'./assets/enemies/gunship_b.png', hp:[180,190], isElite:true,
+    id:'elite_nemesis', name:'虚空幻影 [第3幕精英]', sprite:'./assets/enemies/gunship_b.png', hp:[165,175], isElite:true,
     nextIntent(e, turn) {
       if (turn % 2 === 1) {
         return {
@@ -4182,13 +4249,13 @@ const ENEMY_TEMPLATES = {
           }
         };
       }
-      return { type:'atk', dmg:36, label:'虚空死镰', desc:'本回合无实体免疫爆发，准备防御 36 伤！', fn: c => c.enemyAttack(e,36) };
+      return { type:'atk', dmg:32, label:'虚空死镰', desc:'本回合无实体免疫爆发，准备防御 32 伤！', fn: c => c.enemyAttack(e,32) };
     }
   },
 
   // ===== ACT 3 FINAL BOSSES =====
   boss_timeeater: {
-    id:'boss_timeeater', name:'时空吞噬者·克洛诺斯 [终焉首领]', sprite:'./assets/enemies/boss_chrono.png', hp:[390,410], isBoss:true,
+    id:'boss_timeeater', name:'时空吞噬者·克洛诺斯 [终焉首领]', sprite:'./assets/enemies/boss_chrono.png', hp:[350,370], isBoss:true,
     init(e) { e.timeWarp = 0; e.hasted = false; },
     nextIntent(e, turn) {
       if (!e.hasted && e.hp <= e.maxHp * 0.5) {
@@ -4205,21 +4272,21 @@ const ENEMY_TEMPLATES = {
       }
       const cyc = (turn - 1) % 3;
       if (cyc === 0) return { type:'atk', dmg:7, hits:3, label:'时隙连斩', desc:'【时钟法则】每打出12张牌强制结束回合并使Boss+2火力！', fn: c => { for(let i=0;i<3;i++) c.enemyAttack(e,7); } };
-      if (cyc === 1) return { type:'atk_debuff', dmg:26, label:'重击降维', desc:'26伤 + 1虚弱 + 1脆弱 + 2张粘液', fn: c => { c.enemyAttack(e,26); c.debuffPlayer('weak',1); c.debuffPlayer('frail',1); c.addCardToDiscard('st_slimed'); } };
+      if (cyc === 1) return { type:'atk_debuff', dmg:26, label:'重击降维', desc:'26伤 + 1虚弱 + 1脆弱 + 2张粘液', fn: c => { c.enemyAttack(e,26); c.debuffPlayer('weak',1); c.debuffPlayer('frail',1); c.addCardToDiscard('st_slimed'); c.addCardToDiscard('st_slimed'); } };
       return { type:'blk_debuff', blk:20, label:'时空涟漪', desc:'+20护盾 + 施加 2 虚弱与 2 易伤', fn: c => { c.enemyGainBlock(e,20); c.debuffPlayer('weak',2); c.debuffPlayer('vuln',2); } };
     }
   },
   boss_awakened: {
-    id:'boss_awakened', name:'觉醒星神·摩根零号 [终焉首领]', sprite:'./assets/enemies/boss_morgan.png', hp:[230,245], isBoss:true,
-    init(e) { e.phase = 1; e.status.curiosity = 2; e.status.regen = 6; },
+    id:'boss_awakened', name:'觉醒星神·摩根零号 [终焉首领]', sprite:'./assets/enemies/boss_morgan.png', hp:[205,220], isBoss:true,
+    init(e) { e.phase = 1; e.status.curiosity = 2; e.status.regen = 5; },
     onPhaseDeath(e, c) {
       if (e.phase === 1) {
         e.phase = 2;
-        e.maxHp = Math.round(e.maxHp * 1.10);
+        e.maxHp = Math.round(e.maxHp * 1.05);
         e.hp = e.maxHp;
         e.status.curiosity = 0;
         e.status.vuln = 0; e.status.weak = 0; e.status.poison = 0;
-        e.status.regen = 10;
+        e.status.regen = 8;
         e.name = '摩根零号·星神觉醒 [二阶段]';
         e.intent = {
           type: 'buff',
@@ -4248,9 +4315,9 @@ const ENEMY_TEMPLATES = {
 
 const BOSS_INTEL = {
   boss_hexaghost: '第 2 回合依当前生命发动 6 连炙烤，随后高频洗入「灼伤」；建议备足持续输出与高额护盾！',
-  boss_guardian: '第 2 回合蓄力 28 伤歼星重炮，累积伤害可打断并迫使其切换防御反伤态；注意留足爆发与防反伤手段！',
+  boss_guardian: '第 2 回合蓄力 24 伤歼星重炮，累积伤害可打断并迫使其切换防御反伤态；注意留足爆发与防反伤手段！',
   boss_collector: '召唤 2 台星火护卫并施加全体减益与友军火力增幅；优先准备 AoE 清场与爆发能力！',
-  boss_automaton: '自带 3 层人工制品，第 6 回合发动 45 伤超能毁灭炮后第 7 回合过热宕机；务必留好满额护盾！',
+  boss_automaton: '自带 3 层人工制品，第 6 回合发动 40 伤超能毁灭炮后第 7 回合过热宕机；务必留好满额护盾！',
   boss_timeeater: '每打出 12 张牌强制结束回合且 Boss +2 火力，半血触发时间回溯清负面；高单卡质量优于高频杂耍！',
   boss_awakened: '一阶段每打能力牌永久 +2 火力，击破后二阶段星神觉醒满血复活！谨慎规划能力牌与爆发节奏！',
 };
@@ -4276,14 +4343,15 @@ const ENCOUNTERS = {
   }
 };
 
-function spawnEncounterEnemies(act, kind, floor, asc, forcedGroup = null) {
+function spawnEncounterEnemies(act, kind, floor, asc, forcedGroup = null, hextechEnabled = false) {
   const effAct = ((act - 1) % 3) + 1;
   const endlessLoop = Math.floor((act - 1) / 3);
   const pool = ENCOUNTERS[effAct][kind] || ENCOUNTERS[1].normal;
   const group = (Array.isArray(forcedGroup) && forcedGroup.length)
     ? forcedGroup
     : pool[Math.floor(Math.random() * pool.length)];
-  const hpMult = (1 + asc * 0.06 + endlessLoop * 0.45) * (kind === 'boss' && asc >= 3 ? 1.12 : 1);
+  const hxActMult = hextechEnabled ? (effAct === 1 ? 1.03 : effAct === 2 ? 1.08 : 1.12) : 1.0;
+  const hpMult = (1 + asc * 0.045 + endlessLoop * 0.45) * (kind === 'boss' && asc >= 4 ? 1.08 : 1) * hxActMult;
   return group.map((tid, idx) => {
     const tpl = ENEMY_TEMPLATES[tid];
     const baseHp = tpl.hp[0] + Math.floor(Math.random() * (tpl.hp[1] - tpl.hp[0] + 1));
@@ -4303,7 +4371,8 @@ function spawnEncounterEnemies(act, kind, floor, asc, forcedGroup = null) {
       status: {},
       intent: null,
     };
-    if (asc >= 2 && !enemy.isBoss) enemy.status.str = (enemy.status.str || 0) + 1;
+    if (asc >= 3 && (enemy.isElite || enemy.isBoss)) enemy.status.str = (enemy.status.str || 0) + 1;
+    if (asc >= 7 && !enemy.isElite && !enemy.isBoss) enemy.status.str = (enemy.status.str || 0) + 1;
     if (endlessLoop > 0) enemy.status.str = (enemy.status.str || 0) + endlessLoop * 2;
     if (tpl.init) tpl.init(enemy);
     return enemy;
@@ -4312,47 +4381,54 @@ function spawnEncounterEnemies(act, kind, floor, asc, forcedGroup = null) {
 
 
 // ===== data_events.js =====
-// 14 Authentic Slay the Spire-flavored Sci-Fi Events (including Thunder Fighter Co-Pilot Encounters!)
+// 12 Authentic Slay the Spire-flavored Sci-Fi Events with Act Gating & Balanced Risk/Reward
 
 function generateRandomEvent(run, forcedId = null) {
   const otherPilots = PILOTS.filter(p => p.id !== run.pilotId);
   const ally = otherPilots[Math.floor(Math.random() * otherPilots.length)];
-  const ghostHpLoss = Math.max(0, Math.min(run.maxHp - 20, Math.round(run.maxHp * 0.30)));
+  const podHpLoss = Math.max(12, Math.round(run.maxHp * 0.22));
+  const idolHpLoss = Math.max(14, Math.round(run.maxHp * 0.22));
+  const altarHpLoss = Math.max(18, Math.round(run.maxHp * 0.24));
+  const ghostHpLoss = Math.max(0, Math.min(run.maxHp - 20, Math.round(run.maxHp * 0.45)));
+  const copilotHeal = Math.max(10, Math.round(run.maxHp * 0.22));
+  const medBayHeal = Math.max(14, Math.round(run.maxHp * 0.28));
 
   const EVENTS = [
     {
       id: 'copilot_meet',
+      minAct: 1,
       title: `星海偶遇：${ally.name}驰援`,
       portrait: ally.portrait,
       text: `跃迁航道中，${ally.zodiac}驾驶员「${ally.name}」向你发来加密通讯：“前方的尖塔火力密集，需要我的战术支援吗？”`,
       options: [
         {
-          label: `接受 ${ally.name} 的王牌秘技（获得「${CARDS[ally.sigCard].name}」并升级+）`,
+          label: `接受 ${ally.name} 的王牌秘技（获得「${CARDS[ally.sigCard].name}」）`,
           tone: 'good',
-          apply: (g) => { g.addCardToDeck(ally.sigCard, true); return `获得跨流派王牌【${CARDS[ally.sigCard].name}+】！`; }
+          apply: (g) => { g.addCardToDeck(ally.sigCard, false); return `获得跨流派王牌【${CARDS[ally.sigCard].name}】！`; }
         },
         {
-          label: `协同整备（回复 20 HP 并随机升级 1 张卡牌）`,
+          label: `协同整备（回复 ${copilotHeal} HP）`,
           tone: 'safe',
-          apply: (g) => { g.healOutCombat(20); const c = g.upgradeRandomDeckCard(); return `回复 20 HP${c ? `，强化了【${CARDS[c.id].name}+】` : ''}！`; }
+          apply: (g) => { g.healOutCombat(copilotHeal); return `协同修复完成，回复 ${copilotHeal} HP！`; }
         },
         {
-          label: `交换星币情报（获得 65 星币）`,
+          label: `交换星币情报（获得 50 星币）`,
           tone: 'gold',
-          apply: (g) => { g.gainGold(65); return '获得 65 星币！'; }
+          apply: (g) => { g.gainGold(50); return '获得 50 星币！'; }
         }
       ]
     },
     {
       id: 'golden_idol',
+      minAct: 1,
       title: '星海黄金星核',
       icon: '🗿',
       text: '废弃的古代星舰核心室中央悬浮着一枚价值连城的黄金星核，周围布满激光触发器。',
       options: [
         {
-          label: '强行夺取（获得 140 星币，但承受 14 点激光伤害）',
+          label: `强行夺取（获得 115 星币，但承受 ${idolHpLoss} 点激光伤害）`,
           tone: 'risk',
-          apply: (g) => { g.gainGold(140); g.damageOutCombat(14); return '夺得 140 星币，装甲受损失去 14 HP！'; }
+          apply: (g) => { g.gainGold(115); g.damageOutCombat(idolHpLoss); return `夺得 115 星币，装甲受损失去 ${idolHpLoss} HP！`; }
         },
         {
           label: '引爆核心提取能量（永久 +6 最大生命，获得 1 张诅咒「失重」）',
@@ -4368,45 +4444,58 @@ function generateRandomEvent(run, forcedId = null) {
     },
     {
       id: 'upgrade_pod',
+      minAct: 1,
       title: '远古军工进化舱',
       icon: '⚒️',
-      text: '舱内闪烁着高维量子光束：“检测到过时基础武器，可一键升级所有打击与防御……代价是过载损伤。”',
+      text: '舱内闪烁着高维量子光束：“检测到过时基础武器，可执行脉冲批量强化或精准单卡超频……均会伴随一定过载损伤。”',
       options: [
         {
-          label: '全面强化所有「打击」与「防御」（全部升级+，失去 12 HP）',
-          tone: 'good',
+          label: `过载脉冲强化随机 3 张「打击/防御」（随机最多 3 张升级+，失去 ${podHpLoss} HP）`,
+          tone: 'risk',
+          disabled: (g) => !g.run.deck.some(c => !c.upgraded && (c.id.endsWith('_strike') || c.id.endsWith('_defend'))),
           apply: (g) => {
-            let n = 0;
-            g.run.deck.forEach(c => {
-              if (!c.upgraded && (c.id.endsWith('_strike') || c.id.endsWith('_defend'))) { c.upgraded = true; n++; }
-            });
-            g.damageOutCombat(12);
-            return `成功升级 ${n} 张基础牌！承受 12 点过载伤害。`;
+            const cands = g.run.deck
+              .filter(c => !c.upgraded && (c.id.endsWith('_strike') || c.id.endsWith('_defend')))
+              .slice()
+              .sort(() => Math.random() - 0.5)
+              .slice(0, 3);
+            cands.forEach(c => { c.upgraded = true; });
+            g.damageOutCombat(podHpLoss);
+            const names = cands.map(c => CARDS[c.id].name + '+').join('、');
+            return `过载强化了 ${cands.length} 张基础牌（${names}），承受 ${podHpLoss} 点过载伤害！`;
           }
         },
         {
-          label: '仅强化 1 张自选卡牌（无代价）',
-          tone: 'safe',
+          label: '精准强化 1 张自选卡牌（升级+，失去 6 HP）',
+          tone: 'good',
+          hpCost: 6,
+          disabled: (g) => !g.run.deck.some(c => !c.upgraded && CARDS[c.id] && CARDS[c.id].up),
           action: 'smith'
+        },
+        {
+          label: '谨慎离开进化舱（无事发生）',
+          tone: 'safe',
+          apply: () => '你关闭了进化舱光束，保持舰体完好离去。'
         }
       ]
     },
     {
       id: 'black_altar',
+      minAct: 1,
       title: '黑洞遗物祭坛',
       icon: '🕳️',
       text: '一座散发幽紫光芒的星核装置低声呢喃：“以星舰的耐久，换取银河失落的秘宝……”',
       options: [
         {
-          label: '献祭 16 HP，随机获得 1 件稀有/非普通星核遗物',
+          label: `献祭 ${altarHpLoss} HP，随机获得 1 件非普通或稀有星核遗物`,
           tone: 'risk',
-          apply: (g) => { g.damageOutCombat(16); const r = g.grantRandomRelic(); return `失去 16 HP，获得遗物【${r ? r.name : '星币补偿'}】！`; }
+          apply: (g) => { g.damageOutCombat(altarHpLoss); const r = g.grantRandomRelic(['uncommon', 'rare']); return `失去 ${altarHpLoss} HP，获得遗物【${r ? r.name : '星币补偿'}】！`; }
         },
         {
-          label: '献祭 50 星币，获得 2 瓶随机战术药剂',
+          label: '献祭 75 星币，获得 2 瓶随机战术药剂',
           tone: 'gold',
-          disabled: (g) => g.run.gold < 50,
-          apply: (g) => { g.run.gold -= 50; g.grantRandomPotion(); g.grantRandomPotion(); return '花费 50 星币，补给 2 瓶战术药剂！'; }
+          disabled: (g) => g.run.gold < 75,
+          apply: (g) => { g.run.gold -= 75; g.grantRandomPotion(); g.grantRandomPotion(); return '花费 75 星币，补给 2 瓶战术药剂！'; }
         },
         {
           label: '转身离去',
@@ -4417,104 +4506,122 @@ function generateRandomEvent(run, forcedId = null) {
     },
     {
       id: 'cloner',
+      minAct: 2,
       title: '量子镜像复制仪',
       icon: '🪞',
       text: '你在走廊发现一台完好的量子复制舱，它能将你牌库中的任意一张王牌精确克隆，或将累赘彻底分解。',
       options: [
-        { label: '复制牌库中任意 1 张卡牌', tone: 'good', action: 'duplicate' },
-        { label: '移除牌库中任意 1 张卡牌', tone: 'good', action: 'remove' },
-        { label: '拆卸零件（获得 55 星币）', tone: 'gold', apply: (g) => { g.gainGold(55); return '拆解获得 55 星币！'; } }
+        { label: '复制牌库中任意 1 张卡牌（承受 8 HP 量子过载）', tone: 'risk', hpCost: 8, action: 'duplicate' },
+        { label: '移除牌库中任意 1 张卡牌（无代价）', tone: 'good', disabled: (g) => g.run.deck.length <= 1, action: 'remove' },
+        { label: '拆卸零件（获得 45 星币）', tone: 'gold', apply: (g) => { g.gainGold(45); return '拆解获得 45 星币！'; } }
       ]
     },
     {
       id: 'med_bay',
+      minAct: 1,
       title: '废弃星港医疗舱',
       icon: '🏥',
-      text: '医疗舱的纳米修复液还剩最后一罐，你可以选择急救、扩容体质，或是将其灌装进你的药剂槽。',
+      text: '医疗舱的纳米修复液还剩最后一罐，你可以选择急救、扩容体质，或是逆向提取一枚无色战术模块。',
       options: [
         {
-          label: '浸泡纳米液（回复 40% 最大生命值）',
+          label: `浸泡纳米液（回复 ${medBayHeal} HP，即 28% 最大生命值）`,
           tone: 'good',
-          apply: (g) => { const h = Math.round(g.run.maxHp * 0.4); g.healOutCombat(h); return `回复了 ${h} HP！`; }
+          apply: (g) => { g.healOutCombat(medBayHeal); return `回复了 ${medBayHeal} HP！`; }
         },
         {
-          label: '基因强化（永久 +8 最大生命值）',
+          label: '基因强化（永久 +6 最大生命值）',
           tone: 'good',
-          apply: (g) => { g.gainMaxHp(8); return '永久提升 +8 最大生命值！'; }
+          apply: (g) => { g.gainMaxHp(6); return '永久提升 +6 最大生命值！'; }
         },
         {
-          label: '提炼稀有通用卡（随机获得 1 张无色强力卡）',
-          tone: 'gold',
+          label: '逆向提炼通用卡（失去 6 HP，随机获得 1 张无色强力卡）',
+          tone: 'risk',
           apply: (g) => {
+            g.damageOutCombat(6);
             const pool = getColorlessPool();
             const cid = pool[Math.floor(Math.random() * pool.length)];
             g.addCardToDeck(cid, false);
-            return `获得无色强力卡【${CARDS[cid].name}】！`;
+            return `承受 6 HP 排异损伤，获得无色卡【${CARDS[cid].name}】！`;
           }
         }
       ]
     },
     {
       id: 'wallfacer_vault',
+      minAct: 2,
       title: '面壁者秘密缓存',
       icon: '🔐',
       text: '你在星图暗格中发现了一个标有「面壁计划」的加密保险箱，里面封存着高危高回报的战略武装。',
       options: [
         {
-          label: '强行破译（随机获得 1 张本职业稀有金卡 + 80 星币，但加入 1 张「诅咒·痛楚」）',
+          label: '强行破译（随机获得 1 张本职业稀有金卡 + 75 星币，但加入 1 张「诅咒·痛楚」）',
           tone: 'risk',
           apply: (g) => {
             const rares = getClassRewardPool(g.pilot.classId).rare;
             const cid = rares[Math.floor(Math.random() * rares.length)];
-            g.addCardToDeck(cid, true);
-            g.gainGold(80);
+            g.addCardToDeck(cid, false);
+            g.gainGold(75);
             g.addCardToDeck('cu_pain', false);
-            return `获得稀有金卡【${CARDS[cid].name}+】与 80 星币，但携带了「诅咒·痛楚」！`;
+            return `获得稀有金卡【${CARDS[cid].name}】与 75 星币，但携带了「诅咒·痛楚」！`;
           }
         },
         {
-          label: '安全提取表层物资（获得 1 瓶药剂 + 40 星币）',
+          label: '安全提取表层物资（获得 1 瓶药剂 + 25 星币）',
           tone: 'safe',
-          apply: (g) => { g.grantRandomPotion(); g.gainGold(40); return '获得 1 瓶随机药剂与 40 星币！'; }
+          apply: (g) => { g.grantRandomPotion(); g.gainGold(25); return '获得 1 瓶随机药剂与 25 星币！'; }
         }
       ]
     },
     {
       id: 'star_forge',
+      minAct: 1,
       title: '超新星锻炉',
       icon: '🔥',
-      text: '炽热的恒星熔炉仍在运转，可将平庸的卡牌重铸，或为武器镀上致命锋芒。',
+      text: '炽热的恒星熔炉仍在运转，可将平庸的基础牌重铸蜕变，或冒着热浪为武器淬炼锋芒。',
       options: [
         {
-          label: '重铸随机 2 张基础牌为强力升级卡（+）',
-          tone: 'good',
+          label: '恒星重铸（失去 10 HP，随机将 2 张基础牌蜕变为本职业非普通/稀有卡）',
+          tone: 'risk',
           apply: (g) => {
             const basics = g.run.deck.filter(c => c.id.endsWith('_strike') || c.id.endsWith('_defend'));
-            const pool = [...getClassRewardPool(g.pilot.classId).uncommon, ...getClassRewardPool(g.pilot.classId).rare];
-            let names = [];
-            for (let i = 0; i < Math.min(2, basics.length); i++) {
-              const idx = g.run.deck.indexOf(basics[i]);
-              const newId = pool[Math.floor(Math.random() * pool.length)];
-              g.run.deck[idx] = { uid: g.nextUid(), id: newId, upgraded: true };
-              names.push(CARDS[newId].name + '+');
+            if (!basics.length) {
+              g.gainGold(45);
+              return '没有可重铸的基础牌，从炉渣中回收了 45 星币！';
             }
-            return names.length ? `重铸获得：${names.join('、')}！` : '没有可重铸的基础牌，改为获得 45 星币。';
+            g.damageOutCombat(10);
+            const pool = [...getClassRewardPool(g.pilot.classId).uncommon, ...getClassRewardPool(g.pilot.classId).rare];
+            const picks = basics.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+            const names = [];
+            for (const b of picks) {
+              const idx = g.run.deck.indexOf(b);
+              const newId = pool[Math.floor(Math.random() * pool.length)];
+              g.run.deck[idx] = { uid: g.nextUid(), id: newId, upgraded: false };
+              names.push(CARDS[newId].name);
+            }
+            return `承受 10 点灼伤，重铸获得：${names.join('、')}！`;
           }
         },
         {
-          label: '淬炼 2 张随机卡牌升级为 +（失去 8 HP）',
+          label: '淬炼 2 张随机卡牌升级为 +（失去 12 HP）',
           tone: 'risk',
+          disabled: (g) => !g.run.deck.some(c => !c.upgraded && CARDS[c.id] && CARDS[c.id].up),
           apply: (g) => {
-            g.damageOutCombat(8);
+            g.damageOutCombat(12);
             const a = g.upgradeRandomDeckCard();
             const b = g.upgradeRandomDeckCard();
-            return `失去 8 HP，升级了 ${[a,b].filter(Boolean).map(x=>CARDS[x.id].name+'+').join('、') || '无'}！`;
+            return `失去 12 HP，升级了 ${[a, b].filter(Boolean).map(x => CARDS[x.id].name + '+').join('、') || '无'}！`;
           }
+        },
+        {
+          label: '远离熔炉（无事发生）',
+          tone: 'safe',
+          apply: () => '你绕过了高温熔炉区。'
         }
       ]
     },
     {
       id: 'gremlin_wheel',
+      minAct: 1,
       title: '星际幸运轮盘',
       icon: '🎡',
       text: '一名戴着护目镜的星港机械地精推来一台霓虹闪烁的巨型轮盘：“免费转动一次！大奖星币、秘宝遗物、纳米修复，或者……一点小小的激光惊吓！”',
@@ -4525,15 +4632,15 @@ function generateRandomEvent(run, forcedId = null) {
           apply: (g) => {
             const roll = Math.floor(Math.random() * 6);
             if (roll === 0) {
-              g.gainGold(90);
-              return '🎉 指针停在金库格！获得 90 星币！';
+              g.gainGold(75);
+              return '🎉 指针停在金库格！获得 75 星币！';
             }
             if (roll === 1) {
               const r = g.grantRandomRelic();
               return `✨ 指针停在秘宝格！获得星核遗物【${r ? r.name : '星币补偿'}】！`;
             }
             if (roll === 2) {
-              const h = Math.round(g.run.maxHp * 0.35);
+              const h = Math.round(g.run.maxHp * 0.30);
               g.healOutCombat(h);
               return `💚 指针停在修复格！回复 ${h} HP！`;
             }
@@ -4545,7 +4652,7 @@ function generateRandomEvent(run, forcedId = null) {
               g.addCardToDeck('cu_clumsy', false);
               return '🌑 指针停在诅咒格……牌库混入了「诅咒·失重」！';
             }
-            const dmg = Math.max(5, Math.round(g.run.maxHp * 0.10));
+            const dmg = Math.max(6, Math.round(g.run.maxHp * 0.12));
             g.damageOutCombat(dmg);
             return `💥 指针停在激光惩罚格！承受 ${dmg} 点激光伤害！`;
           }
@@ -4559,6 +4666,7 @@ function generateRandomEvent(run, forcedId = null) {
     },
     {
       id: 'star_cleric',
+      minAct: 1,
       title: '星海巡游医疗官',
       icon: '🩺',
       text: '一位身着洁白星航袍的巡游医疗官拦住了你的战机：“星塔深处危机四伏，只需一点星币，我可为你修复舰体或净化冗余模块。”',
@@ -4590,9 +4698,10 @@ function generateRandomEvent(run, forcedId = null) {
     },
     {
       id: 'sensory_stone',
+      minAct: 2,
       title: '全息记忆石碑',
       icon: '💎',
-      text: '舱壁矗立着一块流淌着星尘记忆的晶体石碑。将神经链路接入其中，可唤醒尘封的古代无色战术模块，但过度同步会灼伤神经。',
+      text: '舱壁矗立着一块流淌着星尘记忆的晶体石碑。将神经链路接入其中，可唤醒尘封的古代无色战术模块，但过度同步会剧烈灼伤神经。',
       options: [
         {
           label: '浅层读取记忆（免费获得 1 张随机无色强力卡）',
@@ -4605,39 +4714,40 @@ function generateRandomEvent(run, forcedId = null) {
           }
         },
         {
-          label: '深度共鸣同步（失去 5 HP，获得 2 张随机无色强力卡）',
+          label: '深度共鸣同步（失去 8 HP，获得 2 张随机无色强力卡）',
           tone: 'good',
           apply: (g) => {
-            g.damageOutCombat(5);
+            g.damageOutCombat(8);
             const pool = getColorlessPool().slice().sort(() => Math.random() - 0.5).slice(0, 2);
             pool.forEach(cid => g.addCardToDeck(cid, false));
-            return `承受 5 点神经灼伤，获得：${pool.map(cid => '【' + CARDS[cid].name + '】').join('、')}！`;
+            return `承受 8 点神经灼伤，获得：${pool.map(cid => '【' + CARDS[cid].name + '】').join('、')}！`;
           }
         },
         {
-          label: '过载全量同步（失去 10 HP，获得 3 张随机无色强力卡）',
+          label: '过载全量同步（失去 16 HP，获得 3 张随机无色强力卡）',
           tone: 'risk',
           apply: (g) => {
-            g.damageOutCombat(10);
+            g.damageOutCombat(16);
             const pool = getColorlessPool().slice().sort(() => Math.random() - 0.5).slice(0, 3);
             pool.forEach(cid => g.addCardToDeck(cid, false));
-            return `承受 10 点过载伤害，获得：${pool.map(cid => '【' + CARDS[cid].name + '】').join('、')}！`;
+            return `承受 16 点过载伤害，获得：${pool.map(cid => '【' + CARDS[cid].name + '】').join('、')}！`;
           }
         }
       ]
     },
     {
       id: 'ghost_council',
+      minAct: 2,
       title: '幽灵议会契约',
       icon: '👻',
-      text: '数道半透明的量子幽影环绕着你的战机，齐声低语：“献出一部分生命容器，换取跨越生死的无实体相位之力……”',
+      text: '数道半透明的量子幽影环绕着你的战机，齐声低语：“献出近半的生命容器，换取跨越生死的无实体相位之力……”',
       options: [
         {
           label: `接受契约（永久失去 ${ghostHpLoss} 最大生命，向牌库加入 3 张「幽灵投影」！）`,
           tone: 'risk',
           disabled: (g) => g.run.maxHp <= 20,
           apply: (g) => {
-            const loss = Math.max(0, Math.min(g.run.maxHp - 20, Math.round(g.run.maxHp * 0.30)));
+            const loss = Math.max(0, Math.min(g.run.maxHp - 20, Math.round(g.run.maxHp * 0.45)));
             g.run.maxHp = Math.max(20, g.run.maxHp - loss);
             g.run.hp = Math.min(g.run.hp, g.run.maxHp);
             for (let i = 0; i < 3; i++) g.addCardToDeck('cl_apparition', false);
@@ -4658,10 +4768,12 @@ function generateRandomEvent(run, forcedId = null) {
     if (exact) return exact;
   }
 
-  // Prefer unseen events in this run
+  // Filter by Act eligibility (Act 1 focuses on core early-game events; Act 2+ unlocks high-tier events)
+  const curAct = run.act || 1;
+  const actEligible = EVENTS.filter(e => curAct >= (e.minAct || 1));
   const seen = run.seenEvents || [];
-  const avail = EVENTS.filter(e => !seen.includes(e.id));
-  const pickPool = avail.length ? avail : EVENTS;
+  const avail = actEligible.filter(e => !seen.includes(e.id));
+  const pickPool = avail.length ? avail : actEligible;
   const chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
   run.seenEvents = [...seen, chosen.id];
   return chosen;
@@ -4742,14 +4854,15 @@ const Engine = (() => {
   }
 
   function pickWeightedHextech(tier, excludeIds, classId) {
-    const cands = Object.values(HEXTECH_AUGMENTS).filter(a => a.tier === tier && !excludeIds.has(a.id));
+    const cands = Object.values(HEXTECH_AUGMENTS).filter(a => {
+      if (a.tier !== tier || excludeIds.has(a.id)) return false;
+      if (a.classBias && a.classBias !== classId) return false;
+      return true;
+    });
     if (!cands.length) return null;
     const weighted = [];
     for (const a of cands) {
-      let w = 10;
-      if (a.classBias) {
-        w = a.classBias === classId ? 24 : 3;
-      }
+      const w = a.classBias === classId ? 22 : 10;
       weighted.push({ item: a, w });
     }
     const totalW = weighted.reduce((s, x) => s + x.w, 0);
@@ -4845,10 +4958,15 @@ const Engine = (() => {
       gainMaxHp(run.relics.length * 2);
     } else if (hid === 'hx_s_windfall') {
       gainGold(110);
+      grantRandomPotion();
+    } else if (hid === 'hx_s_smart_shop') {
+      gainGold(40);
     } else if (hid === 'hx_s_item_bag') {
       grantRandomRelic(['common']);
       grantRandomPotion();
     } else if (hid === 'hx_g_compound') {
+      gainGold(80);
+    } else if (hid === 'hx_g_golden_ticket') {
       gainGold(80);
     } else if (hid === 'hx_g_smithy') {
       upgradeRandomDeckCard();
@@ -4858,13 +4976,14 @@ const Engine = (() => {
       run.deck.forEach(c => { if (CARDS[c.id] && CARDS[c.id].up) c.upgraded = true; });
       AudioSFX.upgrade();
     } else if (hid === 'hx_p_cruel_pact') {
-      const costHp = Math.max(1, Math.round(run.hp * 0.15));
+      const costHp = Math.max(1, Math.round(run.maxHp * 0.20));
       damageOutCombat(costHp);
-      grantRandomRelic(['rare', 'uncommon']);
-      grantRandomRelic(['rare', 'uncommon']);
-      gainGold(150);
+      grantRandomRelic(['rare']);
+      grantRandomRelic(['uncommon']);
+      gainGold(120);
     } else if (hid === 'hx_p_prism_ticket') {
-      gainGold(220);
+      gainGold(200);
+      grantRandomRelic(['uncommon', 'rare']);
     } else if (hid === 'hx_p_pandora_relics') {
       grantRandomRelic(['rare']);
       grantRandomRelic(['uncommon', 'rare']);
@@ -4987,8 +5106,8 @@ const Engine = (() => {
         } else if (r === 8) {
           n.type = 'rest';
         } else if (r === 1) {
-          // Floor 2: healthy ~58% Monster / ~42% Event split for early card drafting
-          n.type = Math.random() < 0.42 ? 'event' : 'monster';
+          // Floor 2: healthy ~75% Monster / ~25% Event split so players draft core cards before elites & boss
+          n.type = Math.random() < 0.25 ? 'event' : 'monster';
         } else {
           const prevTypes = new Set();
           grid[r - 1].forEach(pn => { if (pn.next.includes(n.id)) prevTypes.add(pn.type); });
@@ -4998,14 +5117,14 @@ const Engine = (() => {
           if (r >= 3 && r <= 7 && eliteCount < 3 && !prevTypes.has('elite') && roll < (acc += eliteChance)) {
             n.type = 'elite';
             eliteCount++;
-          } else if (r >= 2 && r <= 7 && shopCount < 2 && !prevTypes.has('shop') && !rowTypes.has('shop') && roll < (acc += 0.13)) {
+          } else if (r >= 2 && r <= 7 && shopCount < 2 && !prevTypes.has('shop') && !rowTypes.has('shop') && roll < (acc += 0.16)) {
             n.type = 'shop';
             shopCount++;
           } else if (r >= 3 && r <= 6 && midRestCount < 2 && !prevTypes.has('rest') && !rowTypes.has('rest') && roll < (acc += 0.13)) {
             // Never place rest on row 7 (since row 8 is guaranteed Pre-Boss Rest!)
             n.type = 'rest';
             midRestCount++;
-          } else if (roll < acc + (prevTypes.has('event') ? 0.18 : 0.30)) {
+          } else if (roll < acc + (prevTypes.has('event') ? 0.08 : 0.22)) {
             n.type = 'event';
           } else {
             n.type = 'monster';
@@ -5014,7 +5133,7 @@ const Engine = (() => {
       }
     }
 
-    // Guarantee at least 2 elites and 1 shop per act
+    // Guarantee at least 2 elites and 2 well-spaced shops per act
     const actNodes = [];
     for (let r = 0; r < 9; r++) grid[r].forEach(n => { if (n.active) actNodes.push(n); });
     if (actNodes.filter(n => n.type === 'elite').length < 2) {
@@ -5024,9 +5143,14 @@ const Engine = (() => {
         cand.type = 'elite';
       }
     }
-    if (!actNodes.some(n => n.type === 'shop')) {
-      const cand = actNodes.find(n => (n.row === 3 || n.row === 6 || n.row === 2) && n.type !== 'elite');
-      if (cand) cand.type = 'shop';
+    if (actNodes.filter(n => n.type === 'shop').length < 2) {
+      const shopRows = new Set(actNodes.filter(n => n.type === 'shop').map(n => n.row));
+      const cands = actNodes.filter(n => (n.row === 3 || n.row === 6 || n.row === 2 || n.row === 7) && n.type !== 'elite' && n.type !== 'shop' && n.type !== 'rest' && !shopRows.has(n.row));
+      for (const cand of cands) {
+        if (actNodes.filter(n => n.type === 'shop').length >= 2) break;
+        cand.type = 'shop';
+        shopRows.add(cand.row);
+      }
     }
 
     const effAct = ((act - 1) % 3) + 1;
@@ -5049,7 +5173,7 @@ const Engine = (() => {
       { id: 'maxhp', icon: '💚', title: '舰体扩容', tag: '稳健开局', tone: 'good', desc: '永久 +7 最大生命值并立即回复 7 HP。' },
       { id: 'gold', icon: '◈', title: '银河军费', tag: '黑市扫货', tone: 'gold', desc: '立即获得 +100 星币，抢先在银河黑市构筑核心牌组！' },
       { id: 'smith', icon: '⚒️', title: '精炼起手', tag: '精准强化', tone: 'primary', desc: '从初始牌库任选 1 张卡牌永久升级为 + 版本。' },
-      { id: 'relic', icon: '☠', title: '星核豪赌', tag: '高危高回报', tone: 'risk', desc: '承受 12 点装甲损毁，随机获得 1 件非普通或稀有星核遗物！' },
+      { id: 'relic', icon: '☠', title: '星核豪赌', tag: '高危高回报', tone: 'risk', desc: '承受 14 点装甲损毁，随机获得 1 件非普通或稀有星核遗物！' },
     ];
   }
 
@@ -5104,7 +5228,7 @@ const Engine = (() => {
       return;
     }
     if (opt.id === 'relic') {
-      damageOutCombat(12);
+      damageOutCombat(14);
       grantRandomRelic(['uncommon', 'rare']);
       complete();
       return;
@@ -5241,7 +5365,7 @@ const Engine = (() => {
     if (hasHextech('hx_s_metabolic')) {
       state.run.hp = Math.min(state.run.maxHp, state.run.hp + 2);
     }
-    if (hasHextech('hx_p_march')) {
+    if (hasHextech('hx_p_march') && state.run.floor % 2 === 0) {
       state.run.maxHp += 2;
       state.run.hp = Math.min(state.run.maxHp, state.run.hp + 2);
       upgradeRandomDeckCard();
@@ -5403,7 +5527,7 @@ const Engine = (() => {
   // =========================================================================
   function startCombat(kind, forcedGroup = null) {
     const run = state.run;
-    const enemies = spawnEncounterEnemies(run.act, kind, run.floor, run.ascension, forcedGroup);
+    const enemies = spawnEncounterEnemies(run.act, kind, run.floor, run.ascension, forcedGroup, !!run.hextechEnabled);
     const combatDeck = run.deck.map(c => ({ ...c, tempZero: false, combatZero: false, decay: 0, retainBonus: 0 }));
 
     // Innate cards move to top of draw pile
@@ -5418,12 +5542,12 @@ const Engine = (() => {
 
     const hasEnergyBossRelic = hasRelic('boss_overdrive') || hasRelic('boss_coffee') || hasRelic('boss_sozu') || hasRelic('boss_philo');
     const lastStandHx = getHextech('hx_g_last_stand');
-    const baseEnergy = 3 + (hasEnergyBossRelic ? 1 : 0) + (hasHextech('hx_p_urf') ? 1 : 0) + (lastStandHx && lastStandHx.used ? 1 : 0);
+    const baseEnergy = 3 + (hasEnergyBossRelic ? 1 : 0) + (hasHextech('hx_p_urf') ? 1 : 0);
 
-    // Prismatic Resonance: Elites & Bosses resonate with +12% HP per Prismatic Augment owned!
+    // Prismatic Resonance: Elites & Bosses resonate with +15% HP per Prismatic Augment owned!
     const prismCnt = countHextechTier('prismatic');
     if (prismCnt > 0 && (kind === 'elite' || kind === 'boss')) {
-      const mult = 1 + prismCnt * 0.12;
+      const mult = 1 + prismCnt * 0.15;
       enemies.forEach(e => {
         e.maxHp = Math.round(e.maxHp * mult);
         e.hp = e.maxHp;
@@ -5453,6 +5577,7 @@ const Engine = (() => {
       selectedCardIndex: -1,
       actingEnemyUid: null,
       cardsPlayedTurn: 0,
+      cardsPlayedCombat: 0,
       attacksPlayedTurn: 0,
       skillsPlayedTurn: 0,
       damageDealtTurn: 0,
@@ -5462,6 +5587,7 @@ const Engine = (() => {
       discardedThisTurn: false,
       stanceSwitchedThisTurn: false,
       watcherHxDrawsTurn: 0,
+      silentHxPoisonTurn: 0,
       doubleTroubleUsed: false,
       axiomUsedTurn: false,
       carryBattery: false,
@@ -5479,12 +5605,12 @@ const Engine = (() => {
 
     // ---- Start-of-Combat Relics ----
     if (hasRelic('pilot_balier')) {
-      cb.block += 12;
-      cb.playerStatus.metallicize = (cb.playerStatus.metallicize || 0) + 3;
+      cb.block += 10;
+      cb.playerStatus.metallicize = (cb.playerStatus.metallicize || 0) + 2;
     }
     if (hasRelic('pilot_brad')) cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
     if (hasRelic('pilot_mirna')) {
-      enemies.forEach(e => { applyEnemyDebuff(e, 'weak', 2); applyEnemyDebuff(e, 'poison', 3); });
+      enemies.forEach(e => { applyEnemyDebuff(e, 'weak', 1); applyEnemyDebuff(e, 'poison', 3); });
     }
     if (hasRelic('pilot_natalie')) channelOrb('lightning');
     if (hasRelic('pilot_tardis')) { channelOrb('dark'); channelOrb('frost'); }
@@ -5492,7 +5618,8 @@ const Engine = (() => {
     if (hasRelic('pilot_luoji')) cb.mantra = 3;
     if (hasRelic('pilot_elena')) addTempCardToHand('wt_miracle', 1);
     if (hasRelic('pilot_victoria')) {
-      const bonus = Math.min(4, Math.floor(run.gold / 120));
+      const earned = Math.max(run.gold, run.stats?.goldEarned || 0);
+      const bonus = Math.min(4, Math.floor(earned / 180));
       if (bonus > 0) cb.playerStatus.str = (cb.playerStatus.str || 0) + bonus;
     }
 
@@ -5518,19 +5645,19 @@ const Engine = (() => {
       cel1.overflowBlock = 0;
     }
     if (lastStandHx && lastStandHx.used) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
-      cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 3;
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
+      cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 2;
     }
     if (hasHextech('hx_g_class_defect')) {
       if (cb.orbSlots < 1) cb.orbSlots = 3;
-      cb.playerStatus.focus = (cb.playerStatus.focus || 0) + 2;
+      cb.playerStatus.focus = (cb.playerStatus.focus || 0) + 1;
       channelOrb('frost');
     }
     if (hasHextech('hx_p_cruel_pact')) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 4;
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
     }
     if (hasHextech('hx_p_march')) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + (1 + Math.floor(run.floor / 4));
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + (1 + Math.floor(run.floor / 6));
     }
     if (hasHextech('hx_p_echo_matrix')) {
       cb.playerStatus.echoForm = (cb.playerStatus.echoForm || 0) + 1;
@@ -5542,7 +5669,7 @@ const Engine = (() => {
       cb.playerStatus.barricade = (cb.playerStatus.barricade || 0) + 1;
     }
     if (hasHextech('hx_p_divine_oracle')) {
-      cb.mantra = (cb.mantra || 0) + 6;
+      cb.mantra = (cb.mantra || 0) + 4;
     }
 
     state.screen = 'combat';
@@ -5574,6 +5701,7 @@ const Engine = (() => {
     cb.discardedThisTurn = false;
     cb.stanceSwitchedThisTurn = false;
     cb.watcherHxDrawsTurn = 0;
+    cb.silentHxPoisonTurn = 0;
     cb.doubleTroubleUsed = false;
     cb.axiomUsedTurn = false;
     cb.playerStatus.noDraw = 0;
@@ -5595,14 +5723,16 @@ const Engine = (() => {
         cb.block = 0;
       }
     }
-    if (hasHextech('hx_g_class_iron') && cb.block > 0) {
-      gainBlockRaw(4);
-    }
 
     // Energy
     const keepEnergy = hasRelic('ice_cream') ? cb.energy : 0;
     cb.energy = keepEnergy + cb.baseEnergy;
     if (cb.turn === 1 && hasRelic('lantern')) cb.energy += 1;
+    if (cb.turn === 1 && hasHextech('hx_g_binary')) cb.energy += 1;
+    if (cb.turn % 3 === 1 && hasHextech('hx_s_thrill') && cb.enemies.length === 1) {
+      cb.energy += 1;
+      combatLog('🎯 狩猎律动（单挑锁定）：触发 +1 能量并抽 1 牌！');
+    }
     if (hasHextech('hx_g_battery')) {
       if (cb.turn === 1) {
         cb.energy += 2;
@@ -5628,14 +5758,14 @@ const Engine = (() => {
     // Start-of-turn relics, Hextechs & powers
     if (cb.turn === 2 && hasRelic('horn_cleat')) gainBlockRaw(14);
     if (cb.turn === 3 && hasHextech('hx_s_second_wind')) {
-      healInCombat(8);
+      healInCombat(5);
       cb.energy += 1;
-      combatLog('🍃 复苏之风触发！恢复 8 HP 并获得 +1 能量！');
+      combatLog('🍃 复苏之风触发！恢复 5 HP 并获得 +1 能量！');
     }
     if (cb.turn === 4 && hasHextech('hx_s_ascension1')) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
-      cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 3;
-      combatLog('🚀 飞升协议启动！获得 +3 火力与 +3 机动！');
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
+      cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 2;
+      combatLog('🚀 飞升协议启动！获得 +2 火力与 +2 机动！');
     }
     if (cb.playerStatus.demonForm > 0) cb.playerStatus.str = (cb.playerStatus.str || 0) + cb.playerStatus.demonForm;
     if (cb.playerStatus.fumes > 0) aliveEnemies().forEach(e => applyEnemyDebuff(e, 'poison', cb.playerStatus.fumes));
@@ -5645,8 +5775,8 @@ const Engine = (() => {
       aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 3, '⏳'));
     }
     if (cb.turn === 1 && hasHextech('hx_p_glass_cannon')) {
-      combatLog('☄️ 超新星重炮轨道齐射！对全体敌机造成 15 点轰炸伤害！');
-      aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 15, '☄️'));
+      combatLog('☄️ 超新星重炮轨道齐射！对全体敌机造成 14 点轰炸伤害！');
+      aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 14, '☄️'));
     }
 
     // Roll enemy intents for this turn
@@ -5660,8 +5790,9 @@ const Engine = (() => {
     if (cb.turn === 1 && hasRelic('pilot_lia')) drawN += 2;
     if (cb.turn === 1 && hasRelic('bag_prep')) drawN += 2;
     if (cb.turn === 1 && hasHextech('hx_s_metabolic')) drawN += 1;
+    if (cb.turn % 3 === 1 && hasHextech('hx_s_thrill') && cb.enemies.length === 1) drawN += 1;
+    if (cb.turn === 1 && hasHextech('hx_p_level_up')) drawN += 1;
     if (cb.turn === 1 && hasHextech('hx_p_think_fast')) drawN += 2;
-    if (hasHextech('hx_p_urf')) drawN += 1;
     if (hasRelic('boss_snecko')) drawN += 2;
     if (cb.playerStatus.drawNext > 0) {
       drawN += cb.playerStatus.drawNext;
@@ -5672,27 +5803,40 @@ const Engine = (() => {
       drawCards(drawN);
       if (cb.turn === 1 && hasHextech('hx_s_prep')) {
         upgradeRandomHandCard(2);
-        combatLog('🔧 战备整训：手牌中 2 张牌本场临时升级为 +！');
+        gainBlockRaw(5);
+        combatLog('🔧 战备整训：手牌中 2 张牌临时升级为 +，并获得 5 护盾！');
       }
       if (cb.turn === 1 && hasHextech('hx_g_binary')) {
         const rarePool = getClassRewardPool(state.run.classId).rare;
         const cid = rarePool[Math.floor(Math.random() * rarePool.length)];
-        addTempCardToHand(cid, 1, true);
-        combatLog(`📡 二进制空投：免费获得 0 费稀有金卡【${CARDS[cid].name}】！`);
+        addTempCardToHand(cid, 1, true, true);
+        combatLog(`📡 二进制空投：免费获得 0 费升级金卡【${CARDS[cid].name}+】！`);
+      }
+      if (cb.turn === 1 && hasHextech('hx_g_class_iron')) {
+        gainBlockRaw(4);
+        addTempCardToHand('ic_truegrit', 1, true, false);
+        combatLog('🌋 铁壁过载：获得 4 护盾并空投 0 费「钢铁毅力」！');
       }
       if (hasHextech('hx_g_class_silent')) {
-        const inst = { uid: nextUid(), id: 'si_shiv', upgraded: true, tempZero: false };
+        const inst = { uid: nextUid(), id: 'si_shiv', upgraded: false, tempZero: false };
         if (cb.hand.length < 10) cb.hand.push(inst);
         else cb.discardPile.push(inst);
       }
       if (cb.turn === 1 && hasHextech('hx_p_think_fast')) {
         cb.hand.forEach(c => { c.tempZero = true; });
         combatLog('⏱️ 伺机待发·棱彩生效！首回合全部手牌费用归 0！');
+      } else if (cb.turn > 1 && cb.turn % 4 === 0 && hasHextech('hx_p_think_fast')) {
+        const cands = cb.hand.filter(c => getCardCost(c, cb) > 0);
+        if (cands.length) {
+          const chosen = cands[Math.floor(Math.random() * cands.length)];
+          chosen.tempZero = true;
+          combatLog(`⏱️ 伺机待发再充能：【${CARDS[chosen.id].name}】本回合费用归 0！`);
+        }
       }
-      // Roy's Every 3rd Turn Weapon Upgrade
-      if (hasRelic('pilot_roy') && cb.turn % 3 === 0) {
+      // Roy's Turn 1 & Every 2nd Turn Weapon Upgrade (Turns 1, 3, 5, 7...)
+      if (hasRelic('pilot_roy') && cb.turn % 2 === 1) {
         upgradeRandomHandCard(1);
-        combatLog('🌟 希望之光触发！随机武器卡临时升级为 +');
+        combatLog('🌟 希望之光触发！随机手牌临时升级为 +');
       }
       if (checkCombatVictory()) return;
       emit('turn_start');
@@ -5743,10 +5887,13 @@ const Engine = (() => {
     AudioSFX.draw();
   }
 
-  function addTempCardToHand(cardId, count = 1, tempZero = false) {
+  function addTempCardToHand(cardId, count = 1, tempZero = false, upgraded = false) {
     const cb = state.combat;
+    if (!cb || cb.phase === 'ended') return;
     for (let i = 0; i < count; i++) {
-      const inst = { uid: nextUid(), id: cardId, upgraded: false, tempZero };
+      const def = CARDS[cardId];
+      const isUp = !!(upgraded && def && def.up);
+      const inst = { uid: nextUid(), id: cardId, upgraded: isUp, tempZero };
       if (cb.hand.length < 10) cb.hand.push(inst);
       else cb.discardPile.push(inst);
     }
@@ -5754,6 +5901,7 @@ const Engine = (() => {
 
   function upgradeRandomHandCard(count = 1) {
     const cb = state.combat;
+    if (!cb || cb.phase === 'ended') return;
     const cands = cb.hand.filter(c => !c.upgraded && CARDS[c.id] && CARDS[c.id].up);
     for (let i = 0; i < Math.min(count, cands.length); i++) {
       const idx = Math.floor(Math.random() * cands.length);
@@ -5782,9 +5930,9 @@ const Engine = (() => {
     if (cb.stance === 'wrath') d *= 2;
     else if (cb.stance === 'divinity') d *= 3;
 
-    if (hasHextech('hx_p_echo_matrix') && typeof baseCost === 'number' && baseCost >= 2) d *= 1.25;
-    if (hasHextech('hx_p_glass_cannon')) d *= 1.5;
-    if (hasHextech('hx_p_fortress_god') && cb.block >= 25) d *= 1.5;
+    if (hasHextech('hx_p_echo_matrix') && typeof baseCost === 'number' && baseCost >= 2) d *= 1.15;
+    if (hasHextech('hx_p_glass_cannon')) d *= 1.40;
+    if (hasHextech('hx_p_fortress_god') && cb.block >= 25) d *= 1.35;
 
     if (cb.playerStatus.weak > 0) d *= 0.75;
     if (targetEnemy) {
@@ -5801,11 +5949,14 @@ const Engine = (() => {
     const effCost = opts.cardCost !== undefined ? opts.cardCost : cb.activeCardCost;
     const baseCost = opts.baseCost !== undefined ? opts.baseCost : cb.activeCardBaseCost;
     let b = baseBlk + (cb.playerStatus.dex || 0);
-    if (hasHextech('hx_s_feather') && typeof effCost === 'number' && effCost <= 1) b += 2;
-    if (hasHextech('hx_p_echo_matrix') && typeof baseCost === 'number' && baseCost >= 2) b = Math.round(b * 1.25);
+    if (hasHextech('hx_s_feather') && typeof effCost === 'number') {
+      if (effCost === 0) b += 2;
+      else if (effCost === 1) b += 1;
+    }
+    if (hasHextech('hx_p_echo_matrix') && typeof baseCost === 'number' && baseCost >= 2) b = Math.round(b * 1.15);
     if (cb.playerStatus.frail > 0) b *= 0.75;
     b = Math.max(0, Math.floor(b));
-    if (hasHextech('hx_s_first_aid') && b > 0) b = Math.max(b + 1, Math.round(b * 1.2));
+    if (hasHextech('hx_s_first_aid') && b > 0) b = Math.max(b + 1, Math.round(b * 1.15));
     return b;
   }
 
@@ -5814,11 +5965,11 @@ const Engine = (() => {
     const hasG = hasHextech('hx_g_lotus');
     const hasP = hasHextech('hx_p_jeweled_gauntlet');
     if (!hasG && !hasP) return { dmg, crit: false };
-    const chance = (hasG && hasP) ? 0.70 : hasP ? 0.55 : 0.30;
-    const mult = (hasG && hasP) ? 2.1 : hasP ? 2.0 : 1.6;
+    const chance = (hasG && hasP) ? 0.70 : hasP ? 0.55 : 0.35;
+    const mult = (hasG && hasP) ? 2.05 : hasP ? 1.90 : 1.65;
     if (Math.random() < chance) {
       const critDmg = Math.max(dmg + 1, Math.round(dmg * mult));
-      if (hasP) gainBlockRaw(2);
+      if (hasP) gainBlockRaw(3);
       vfx({ type: 'crit_enemy', enemyUid: enemy.uid, dmg: critDmg });
       return { dmg: critDmg, crit: true };
     }
@@ -5944,7 +6095,7 @@ const Engine = (() => {
   }
 
   function dealDirectEnemyDamage(enemy, dmg, icon = '⚡') {
-    if (!enemy || enemy.hp <= 0 || dmg <= 0) return false;
+    if (!state.combat || state.combat.phase === 'ended' || !enemy || enemy.hp <= 0 || dmg <= 0) return false;
     let rem = dmg;
     if (enemy.block > 0) {
       const abs = Math.min(enemy.block, rem);
@@ -5955,6 +6106,7 @@ const Engine = (() => {
       enemy.hp = Math.max(0, enemy.hp - rem);
       const tpl = ENEMY_TEMPLATES[enemy.tid];
       if (tpl && tpl.onDamaged) tpl.onDamaged(enemy, rem, makeCombatContext());
+      if (!state.combat || state.combat.phase === 'ended') return false;
       if (enemy.status.curlUp > 0) {
         enemy.block += enemy.status.curlUp;
         enemy.status.curlUp = 0;
@@ -5966,13 +6118,13 @@ const Engine = (() => {
       }
     }
     state.combat.damageDealtTurn += dmg;
-    if (hasHextech('hx_g_vamp') && state.combat.vampHealedCombat < 14) {
+    if (hasHextech('hx_g_vamp') && state.combat.vampHealedCombat < 10) {
       state.combat.vampDmgPool = (state.combat.vampDmgPool || 0) + dmg;
-      while (state.combat.vampDmgPool >= 35 && state.combat.vampHealedCombat < 14) {
-        state.combat.vampDmgPool -= 35;
+      while (state.combat.vampDmgPool >= 45 && state.combat.vampHealedCombat < 10) {
+        state.combat.vampDmgPool -= 45;
         state.combat.vampHealedCombat += 2;
         healInCombat(2);
-        gainBlockRaw(3);
+        gainBlockRaw(2);
       }
     }
     if (dmg > state.run.stats.maxSingleHit) state.run.stats.maxSingleHit = dmg;
@@ -6000,8 +6152,8 @@ const Engine = (() => {
     if (hasHextech('hx_s_thrill') && state.combat && state.combat.phase === 'player') {
       state.combat.energy += 1;
       drawCards(1);
-      healInCombat(3);
-      combatLog('🎯 狩猎律动触发！击杀敌机 +1 能量、抽 1 张牌并回复 3 HP！');
+      healInCombat(2);
+      combatLog('🎯 狩猎律动触发！击杀敌机 +1 能量、抽 1 张牌并回复 2 HP！');
     }
     // Corpse Explosion!
     if (enemy.status.corpse > 0) {
@@ -6085,13 +6237,13 @@ const Engine = (() => {
       const ls = getHextech('hx_g_last_stand');
       if (ls && !ls.used) {
         ls.used = true;
-        state.run.hp = Math.max(1, Math.round(state.run.maxHp * 0.35));
-        cb.baseEnergy += 1;
-        cb.energy += 1;
-        cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
-        cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 3;
+        state.run.hp = Math.max(1, Math.round(state.run.maxHp * 0.30));
+        cb.energy += 2;
+        gainBlockRaw(15);
+        cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
+        cb.playerStatus.dex = (cb.playerStatus.dex || 0) + 2;
         vfx({ type: 'stance_flash', stance: 'divinity' });
-        combatLog('🔥 海克斯【背水一战】触发！免死回复至 35% HP，整局永久 +3 火力、+3 机动、+1 能量！');
+        combatLog('🔥 海克斯【背水一战】触发！免死回复至 30% HP（+2 能量与 15 护盾），整局永久 +2 火力、+2 机动！');
         AudioSFX.stance('divinity');
         return loss;
       }
@@ -6160,8 +6312,8 @@ const Engine = (() => {
         vfx({ type: 'float_player', text: '+2 ⚡', color: '#ffe08a' });
       }
 
-      // Natalie Overdrive every 3 evokes
-      if (hasRelic('pilot_natalie') && cb.evokeCounter % 3 === 0) {
+      // Natalie Overdrive every 2 evokes
+      if (hasRelic('pilot_natalie') && cb.evokeCounter % 2 === 0) {
         cb.energy += 1;
         drawCards(1);
         combatLog('⚡ 娜塔莉「能量倾泻」超级暴走！+1 能量，抽 1 张牌！');
@@ -6200,9 +6352,9 @@ const Engine = (() => {
     }
     // Hextech Watcher Synergy: 神谕律动
     if (hasHextech('hx_g_class_watcher')) {
-      gainBlockRaw(4);
-      if (newStance !== 'divinity') gainMantra(2);
-      if ((cb.watcherHxDrawsTurn || 0) < 2) {
+      gainBlockRaw(3);
+      if (newStance !== 'divinity') gainMantra(1);
+      if ((cb.watcherHxDrawsTurn || 0) < 1) {
         cb.watcherHxDrawsTurn = (cb.watcherHxDrawsTurn || 0) + 1;
         drawCards(1);
       }
@@ -6233,7 +6385,7 @@ const Engine = (() => {
     }
   }
 
-  function healInCombat(n) {
+  function healInCombat(n, forceOverflowBlock = false) {
     const run = state.run;
     const before = run.hp;
     run.hp = Math.min(run.maxHp, run.hp + n);
@@ -6243,7 +6395,7 @@ const Engine = (() => {
       vfx({ type: 'float_player', text: `+${healed} HP`, color: '#4ade80' });
       AudioSFX.heal();
     }
-    if (overflow > 0 && hasRelic('pilot_elena')) {
+    if (overflow > 0 && (forceOverflowBlock || hasRelic('pilot_elena'))) {
       gainBlockRaw(overflow * 2);
       combatLog(`🌸 芳华新生：溢出治疗 ${overflow} 转化为 ${overflow * 2} 护盾！`);
     }
@@ -6251,14 +6403,13 @@ const Engine = (() => {
 
   function triggerExhaustHooks() {
     const cb = state.combat;
-    if (!cb) return;
+    if (!cb || cb.phase === 'ended') return;
     if (hasRelic('pilot_clark')) gainBlockRaw(3);
     if (cb.playerStatus.feelNoPain > 0) gainBlockRaw(cb.playerStatus.feelNoPain);
     if (cb.playerStatus.darkEmbrace > 0) drawCards(cb.playerStatus.darkEmbrace);
     if (hasHextech('hx_g_class_iron')) {
-      aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 6, '🌋'));
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 1;
-      cb.playerStatus.strDown = (cb.playerStatus.strDown || 0) + 1;
+      aliveEnemies().forEach(e => dealDirectEnemyDamage(e, 5, '🌋'));
+      gainBlockRaw(3);
     }
     if (hasRelic('dead_branch')) {
       const pool = getClassRewardPool(state.run.classId);
@@ -6270,10 +6421,13 @@ const Engine = (() => {
 
   function triggerDiscardHooks() {
     const cb = state.combat;
-    if (!cb) return;
-    if (hasHextech('hx_g_class_silent')) {
+    if (!cb || cb.phase === 'ended') return;
+    if (hasHextech('hx_g_class_silent') && (cb.silentHxPoisonTurn || 0) < 3) {
       const a = aliveEnemies();
-      if (a.length) applyEnemyDebuff(a[Math.floor(Math.random() * a.length)], 'poison', 2);
+      if (a.length) {
+        cb.silentHxPoisonTurn = (cb.silentHxPoisonTurn || 0) + 1;
+        applyEnemyDebuff(a[Math.floor(Math.random() * a.length)], 'poison', 1);
+      }
     }
     if (hasRelic('pilot_rosina') && !cb.discardedThisTurn) {
       cb.discardedThisTurn = true;
@@ -6292,6 +6446,7 @@ const Engine = (() => {
       aliveEnemies,
       log: combatLog,
       hitTarget(baseDmg, opts = {}) {
+        if (!state.combat || state.combat.phase === 'ended') return false;
         const tgt = targetEnemy && targetEnemy.hp > 0 ? targetEnemy : aliveEnemies()[0];
         if (!tgt) return false;
         let dmg = calcAttackDamage(baseDmg, tgt, opts);
@@ -6299,26 +6454,34 @@ const Engine = (() => {
         dmg = cr.dmg;
         AudioSFX.attack(dmg >= 18 || cr.crit);
         const killed = dealDirectEnemyDamage(tgt, dmg, cr.crit ? '💥' : '⚔');
+        if (!state.combat || state.combat.phase === 'ended') return killed;
         if (tgt.status.thorns > 0) loseHpDirect(tgt.status.thorns);
+        if (!state.combat || state.combat.phase === 'ended') return killed;
         if (tgt.status.blockReturn > 0) gainBlockRaw(tgt.status.blockReturn);
         return killed;
       },
       hitAll(baseDmg, opts = {}) {
+        if (!state.combat || state.combat.phase === 'ended') return;
         AudioSFX.attack(true);
-        aliveEnemies().forEach(e => {
+        for (const e of aliveEnemies()) {
+          if (!state.combat || state.combat.phase === 'ended') break;
           const cr = rollHextechCrit(calcAttackDamage(baseDmg, e, opts), e);
           dealDirectEnemyDamage(e, cr.dmg, '💥');
+          if (!state.combat || state.combat.phase === 'ended') break;
           if (e.status.thorns > 0) loseHpDirect(e.status.thorns);
+          if (!state.combat || state.combat.phase === 'ended') break;
           if (e.status.blockReturn > 0) gainBlockRaw(e.status.blockReturn);
-        });
+        }
       },
       hitRandom(baseDmg, opts = {}) {
+        if (!state.combat || state.combat.phase === 'ended') return;
         const alive = aliveEnemies();
         if (!alive.length) return;
         const e = alive[Math.floor(Math.random() * alive.length)];
         const cr = rollHextechCrit(calcAttackDamage(baseDmg, e, opts), e);
         AudioSFX.attack(cr.crit);
         dealDirectEnemyDamage(e, cr.dmg, cr.crit ? '💥' : '✨');
+        if (!state.combat || state.combat.phase === 'ended') return;
         if (e.status.thorns > 0) loseHpDirect(e.status.thorns);
       },
       gainBlock(baseBlk, opts = {}) {
@@ -6375,12 +6538,12 @@ const Engine = (() => {
         triggerExhaustHooks();
       },
       exhaustAllHand() {
-        const n = cb.hand.length;
-        while (cb.hand.length) {
-          cb.exhaustPile.push(cb.hand.pop());
+        const snap = cb.hand.splice(0, cb.hand.length);
+        for (const card of snap) {
+          cb.exhaustPile.push(card);
           triggerExhaustHooks();
         }
-        return n;
+        return snap.length;
       },
       exhaustFromHand(idx) {
         if (idx < 0 || idx >= cb.hand.length) return;
@@ -6395,24 +6558,28 @@ const Engine = (() => {
         triggerDiscardHooks();
       },
       discardAllHand() {
-        const n = cb.hand.length;
-        while (cb.hand.length) {
-          cb.discardPile.push(cb.hand.pop());
+        const snap = cb.hand.splice(0, cb.hand.length);
+        for (const card of snap) {
+          cb.discardPile.push(card);
           triggerDiscardHooks();
         }
-        return n;
+        return snap.length;
       },
       retrieveFromDiscard(idx) {
-        if (idx < 0 || idx >= cb.discardPile.length || cb.hand.length >= 10) return;
-        cb.hand.push(cb.discardPile.splice(idx, 1)[0]);
+        if (!cb || idx < 0 || idx >= cb.discardPile.length || cb.hand.length >= 10) return;
+        const card = cb.discardPile.splice(idx, 1)[0];
+        if (card) cb.hand.push(card);
       },
       retrieveFromDraw(idx) {
-        if (idx < 0 || idx >= cb.drawPile.length || cb.hand.length >= 10) return;
-        cb.hand.push(cb.drawPile.splice(idx, 1)[0]);
+        if (!cb || idx < 0 || idx >= cb.drawPile.length || cb.hand.length >= 10) return;
+        const card = cb.drawPile.splice(idx, 1)[0];
+        if (card) cb.hand.push(card);
       },
       retrieveAllZeroCost() {
+        if (!state.combat || state.combat.phase === 'ended') return;
         for (let i = cb.discardPile.length - 1; i >= 0; i--) {
-          if (getCardCost(cb.discardPile[i], cb) === 0 && cb.hand.length < 10) {
+          const card = cb.discardPile[i];
+          if (card && getCardCost(card, cb) === 0 && cb.hand.length < 10) {
             cb.hand.push(cb.discardPile.splice(i, 1)[0]);
           }
         }
@@ -6479,20 +6646,25 @@ const Engine = (() => {
         if (aliveEnemies().length === 0) return;
         const top = [];
         for (let i = 0; i < n && cb.drawPile.length - 1 - i >= 0; i++) {
-          top.push({ card: cb.drawPile[cb.drawPile.length - 1 - i], drawIdx: cb.drawPile.length - 1 - i });
+          const card = cb.drawPile[cb.drawPile.length - 1 - i];
+          if (card) top.push(card);
         }
         if (!top.length) { if (afterFn) afterFn(); return; }
         openPicker({
           title: `星图占卜 (${top.length}张)`,
           subtitle: '点击选择要【弃掉】的牌（可全不选直接确认）',
-          cards: top.map(x => x.card),
+          cards: top,
           minSelect: 0,
           maxSelect: top.length,
           allowCancel: true,
           onConfirm: (idxs) => {
-            const toDiscard = idxs.map(i => top[i].drawIdx).sort((a, b) => b - a);
-            toDiscard.forEach(di => {
-              cb.discardPile.push(cb.drawPile.splice(di, 1)[0]);
+            idxs.forEach(i => {
+              const targetCard = top[i];
+              if (!targetCard) return;
+              const curIdx = cb.drawPile.findIndex(c => c && c.uid === targetCard.uid);
+              if (curIdx >= 0) {
+                cb.discardPile.push(cb.drawPile.splice(curIdx, 1)[0]);
+              }
             });
             if (afterFn) afterFn();
             emit('scry_done');
@@ -6600,9 +6772,9 @@ const Engine = (() => {
     if (cb.phase === 'ended') return true;
 
     // Hextech Double Trouble: extra 75% follow-up hit on first 0/1-cost Attack each turn!
-    if (dtPreview && dtPreview.perHit > 0 && aliveEnemies().length > 0) {
+    if (dtPreview && dtPreview.total > 0 && aliveEnemies().length > 0) {
       cb.doubleTroubleUsed = true;
-      const chaseDmg = Math.max(1, Math.round(dtPreview.perHit * 0.75));
+      const chaseDmg = Math.max(4, Math.round(dtPreview.total * 0.75));
       if (def.target === 'all') {
         aliveEnemies().forEach(e => dealDirectEnemyDamage(e, chaseDmg, '👯'));
       } else {
@@ -6614,13 +6786,17 @@ const Engine = (() => {
 
     // Track counters & relics
     cb.cardsPlayedTurn += 1;
+    cb.cardsPlayedCombat = (cb.cardsPlayedCombat || 0) + 1;
     state.run.stats.cardsPlayed += 1;
     // Hextech card-play hooks
-    if (hasHextech('hx_g_class_silent') && !isX && cost === 0) {
+    if (hasHextech('hx_g_class_silent') && !isX && cost === 0 && (cb.silentHxPoisonTurn || 0) < 3) {
       const a = aliveEnemies();
-      if (a.length) applyEnemyDebuff(a[Math.floor(Math.random() * a.length)], 'poison', 2);
+      if (a.length) {
+        cb.silentHxPoisonTurn = (cb.silentHxPoisonTurn || 0) + 1;
+        applyEnemyDebuff(a[Math.floor(Math.random() * a.length)], 'poison', 1);
+      }
     }
-    if (hasHextech('hx_p_divine_oracle')) {
+    if (hasHextech('hx_p_divine_oracle') && cb.cardsPlayedCombat % 2 === 0) {
       gainMantra(1);
     }
     if (hasHextech('hx_p_urf') && cb.cardsPlayedTurn === 3) {
@@ -6683,10 +6859,10 @@ const Engine = (() => {
     }
     // Mar's Killing Field on 4th card
     if (hasRelic('pilot_mar') && cb.cardsPlayedTurn === 4) {
-      cb.playerStatus.str = (cb.playerStatus.str || 0) + 3;
-      cb.playerStatus.strDown = (cb.playerStatus.strDown || 0) + 3;
+      cb.playerStatus.str = (cb.playerStatus.str || 0) + 2;
+      cb.playerStatus.strDown = (cb.playerStatus.strDown || 0) + 2;
       addTempCardToHand('si_shiv', 1);
-      combatLog('🩸 玛尔「杀意领域」展开！本回合 +3 火力并生成 1 张脉冲飞刃！');
+      combatLog('🩸 玛尔「杀意领域」展开！本回合 +2 火力并生成 1 张脉冲飞刃！');
     }
 
     // Destination: Power -> removed from cycle; Exhaust -> exhaustPile; else discardPile
@@ -6749,7 +6925,7 @@ const Engine = (() => {
 
     // End-of-turn player powers, Hextechs & relics
     if (hasHextech('hx_g_battery') && cb.energy > 0) cb.carryBattery = true;
-    if (hasHextech('hx_p_fortress_god')) gainBlockRaw(10);
+    if (hasHextech('hx_p_fortress_god')) gainBlockRaw(7);
     if (cb.playerStatus.metallicize > 0) gainBlockRaw(cb.playerStatus.metallicize);
     if (hasRelic('orichalcum') && cb.block === 0) gainBlockRaw(6);
     if (cb.playerStatus.strDown > 0) {
@@ -6938,7 +7114,7 @@ const Engine = (() => {
     const rawGold = baseGold + Math.floor(Math.random() * 14);
     let finalGold = hasRelic('pilot_victoria') ? Math.round(rawGold * 1.35) : rawGold;
     if (hasHextech('hx_g_compound')) {
-      finalGold += Math.min(50, Math.floor(run.gold * 0.10));
+      finalGold += Math.min(45, Math.floor(run.gold * 0.10));
     }
 
     const relicDrops = [];
@@ -6955,7 +7131,7 @@ const Engine = (() => {
     const prismTicket = getHextech('hx_p_prism_ticket');
     if (prismTicket) {
       prismTicket.counter = (prismTicket.counter || 0) + 1;
-      if (prismTicket.counter % 2 === 0) {
+      if (prismTicket.counter % 3 === 0) {
         const pr = grantRandomRelic(['common', 'uncommon', 'rare']);
         if (pr) relicDrops.push(pr);
       }
@@ -7153,7 +7329,7 @@ const Engine = (() => {
   // ---- SHOP ----
   function maybeGoldenTicketRefund(paid) {
     if (hasHextech('hx_g_golden_ticket') && paid > 0 && Math.random() < 0.5) {
-      const back = Math.round(paid * 0.6);
+      const back = Math.round(paid * 0.5);
       state.run.gold += back;
       state.run.stats.goldEarned += back;
       if (state.shop) state.shop.rebateMsg = `🎫 黄金门票触发免单返现！退还 +${back} 星币！`;
@@ -7171,14 +7347,14 @@ const Engine = (() => {
     const remDisc = disc * (hasHextech('hx_s_windfall') ? 0.75 : 1);
     const classCards = rollCardChoices(5, false).map((c, idx) => {
       const rar = CARDS[c.id].rarity;
-      const base = rar === 'rare' ? 145 : rar === 'uncommon' ? 78 : 50;
+      const base = rar === 'rare' ? 125 : rar === 'uncommon' ? 68 : 45;
       const sale = idx === 0;
       return { card: c, price: Math.round(base * (sale ? 0.5 : 1) * disc), sale, sold: false };
     });
     const colorlessIds = shuffle(getColorlessPool()).slice(0, 2);
     const colorlessCards = colorlessIds.map(id => {
       const rar = CARDS[id].rarity;
-      const base = rar === 'rare' ? 160 : 95;
+      const base = rar === 'rare' ? 135 : 80;
       const autoUp = !!(hasHextech('hx_p_level_up') && CARDS[id] && CARDS[id].up);
       return { card: { uid: nextUid(), id, upgraded: autoUp }, price: Math.round(base * disc), sold: false };
     });
@@ -7186,13 +7362,13 @@ const Engine = (() => {
     const relicPool = shuffle(Object.values(RELICS).filter(r => ['common', 'uncommon', 'rare', 'shop'].includes(r.tier) && !owned.has(r.id))).slice(0, 3);
     const shopRelics = relicPool.map(r => ({
       relic: r,
-      price: Math.round((r.tier === 'rare' ? 255 : r.tier === 'uncommon' ? 185 : 145) * disc),
+      price: Math.round((r.tier === 'rare' ? 225 : r.tier === 'uncommon' ? 165 : 125) * disc),
       sold: false,
     }));
     const potPool = shuffle(Object.keys(POTIONS)).slice(0, 3);
     const shopPotions = potPool.map(id => ({
       potionId: id,
-      price: Math.round(52 * disc),
+      price: Math.round(45 * disc),
       sold: false,
     }));
 
@@ -7200,7 +7376,7 @@ const Engine = (() => {
       cards: [...classCards, ...colorlessCards],
       relics: shopRelics,
       potions: shopPotions,
-      removePrice: Math.round((75 + run.shopRemovals * 25) * remDisc),
+      removePrice: Math.round((65 + run.shopRemovals * 20) * remDisc),
       removedHere: false,
       rebateMsg: '',
     };
@@ -7324,20 +7500,23 @@ const Engine = (() => {
     if (opt.action === 'smith') {
       const cands = state.run.deck.filter(c => !c.upgraded && CARDS[c.id] && CARDS[c.id].up);
       if (!cands.length) { ev.resolvedText = '没有可升级的卡牌。'; emit('event'); return; }
+      const costHint = opt.hpCost ? `（失去 ${opt.hpCost} HP）` : opt.goldCost ? `（花费 ${opt.goldCost} 星币）` : '';
       openPicker({
         title: '进化舱：选择强化卡牌',
-        subtitle: '选择 1 张卡牌升级为 +',
+        subtitle: `选择 1 张卡牌升级为 +${costHint}`,
         cards: cands,
         minSelect: 1,
         maxSelect: 1,
-        allowCancel: !!opt.goldCost,
+        allowCancel: !!(opt.goldCost || opt.hpCost),
         showUpgradePreview: true,
         onConfirm: (idxs) => {
           if (idxs.length) {
             if (opt.goldCost) state.run.gold = Math.max(0, state.run.gold - opt.goldCost);
+            if (opt.hpCost) damageOutCombat(opt.hpCost);
             cands[idxs[0]].upgraded = true;
             AudioSFX.upgrade();
-            ev.resolvedText = `${opt.goldCost ? `花费 ${opt.goldCost} 星币，` : ''}已将【${CARDS[cands[idxs[0]].id].name}+】强化完成！`;
+            const prefix = opt.hpCost ? `失去 ${opt.hpCost} HP，` : opt.goldCost ? `花费 ${opt.goldCost} 星币，` : '';
+            ev.resolvedText = `${prefix}已将【${CARDS[cands[idxs[0]].id].name}+】强化完成！`;
           } else {
             ev.resolvedText = '放弃了强化。';
           }
@@ -7348,20 +7527,23 @@ const Engine = (() => {
       return;
     }
     if (opt.action === 'duplicate') {
+      const costHint = opt.hpCost ? `（失去 ${opt.hpCost} HP）` : opt.goldCost ? `（花费 ${opt.goldCost} 星币）` : '';
       openPicker({
         title: '量子镜像：复制卡牌',
-        subtitle: '选择 1 张卡牌加入精确副本',
+        subtitle: `选择 1 张卡牌加入精确副本${costHint}`,
         cards: state.run.deck,
         minSelect: 1,
         maxSelect: 1,
-        allowCancel: !!opt.goldCost,
+        allowCancel: !!(opt.goldCost || opt.hpCost),
         onConfirm: (idxs) => {
           if (idxs.length) {
             if (opt.goldCost) state.run.gold = Math.max(0, state.run.gold - opt.goldCost);
+            if (opt.hpCost) damageOutCombat(opt.hpCost);
             const orig = state.run.deck[idxs[0]];
             state.run.deck.push({ uid: nextUid(), id: orig.id, upgraded: orig.upgraded });
             AudioSFX.power();
-            ev.resolvedText = `${opt.goldCost ? `花费 ${opt.goldCost} 星币，` : ''}已成功复制【${CARDS[orig.id].name}${orig.upgraded ? '+' : ''}】！`;
+            const prefix = opt.hpCost ? `承受 ${opt.hpCost} HP 量子过载，` : opt.goldCost ? `花费 ${opt.goldCost} 星币，` : '';
+            ev.resolvedText = `${prefix}已成功复制【${CARDS[orig.id].name}${orig.upgraded ? '+' : ''}】！`;
           } else {
             ev.resolvedText = '取消了复制。';
           }
@@ -7374,18 +7556,20 @@ const Engine = (() => {
     if (opt.action === 'remove') {
       openPicker({
         title: '量子分解：移除卡牌',
-        subtitle: opt.goldCost ? `选择 1 张卡牌永久移除（花费 ${opt.goldCost} 星币）` : '选择 1 张卡牌永久移除',
+        subtitle: opt.goldCost ? `选择 1 张卡牌永久移除（花费 ${opt.goldCost} 星币）` : opt.hpCost ? `选择 1 张卡牌永久移除（失去 ${opt.hpCost} HP）` : '选择 1 张卡牌永久移除',
         cards: state.run.deck,
         minSelect: 1,
         maxSelect: 1,
-        allowCancel: !!opt.goldCost,
+        allowCancel: !!(opt.goldCost || opt.hpCost),
         onConfirm: (idxs) => {
           if (idxs.length) {
             if (opt.goldCost) state.run.gold = Math.max(0, state.run.gold - opt.goldCost);
+            if (opt.hpCost) damageOutCombat(opt.hpCost);
             const orig = state.run.deck[idxs[0]];
             removeCardFromDeck(orig.uid);
             AudioSFX.click();
-            ev.resolvedText = `${opt.goldCost ? `支付 ${opt.goldCost} 星币，` : ''}已彻底净化【${CARDS[orig.id].name}】！`;
+            const prefix = opt.hpCost ? `承受 ${opt.hpCost} HP 损耗，` : opt.goldCost ? `支付 ${opt.goldCost} 星币，` : '';
+            ev.resolvedText = `${prefix}已彻底净化【${CARDS[orig.id].name}】！`;
           } else {
             ev.resolvedText = '取消了移除。';
           }
@@ -7636,6 +7820,9 @@ const UI = (() => {
   let suppressNextClick = false;
   let hoveredHandIdx = -1;
   let hoveredMapNodeId = null;
+  let hoveredLegendType = null;
+  let pinnedLegendType = null;
+  let mapPanState = null;
   let pendingPotionSlot = -1;
   let openPotionSlot = -1;
   let logDrawerOpen = false;
@@ -8221,7 +8408,8 @@ const UI = (() => {
     if (id === 'sig_luoji') return cb.stance === 'divinity';
     if (id === 'wt_innerp') return cb.stance === 'calm';
     if (id === 'wt_fearno') return alive.some(e => e.intent && e.intent.type && e.intent.type.includes('atk'));
-    if (['wt_emptyfist', 'wt_emptybody', 'wt_emptymind', 'wt_eruption', 'wt_tantrum', 'sig_elena'].includes(id)) return cb.stance === 'calm';
+    if (id === 'sig_elena') return cb.stance === 'calm' || cb.stance === 'wrath';
+    if (['wt_emptyfist', 'wt_emptybody', 'wt_emptymind', 'wt_eruption', 'wt_tantrum'].includes(id)) return cb.stance === 'calm';
     if (['ic_bodyslam', 'sig_balier', 'ic_entrench'].includes(id)) return cb.block >= 12;
     if (id === 'ic_limit') return (cb.playerStatus.str || 0) >= 2;
     if (id === 'si_catalyst') return alive.some(e => (e.status.poison || 0) > 0);
@@ -8655,8 +8843,26 @@ const UI = (() => {
   }
 
   // =========================================================================
-  // PLANAR NON-CROSSING SPIRE MAP SCREEN
+  // AUTHENTIC SLAY-THE-SPIRE STAR-CHART SCROLL MAP (Tall Steep Paths, Crisp Vector Icons, Legend Highlight)
   // =========================================================================
+  const MAP_SVG_ICONS = {
+    monster: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M21 5.5L18.8 6.2L9.5 17.5L10.5 18.5L21.8 9.2L22.5 7Z" fill="currentColor" opacity="0.28"/><path d="M7 5.5L9.2 6.2L18.5 17.5L17.5 18.5L6.2 9.2L5.5 7Z" fill="currentColor" opacity="0.28"/><path d="M21.5 6L9.5 18M6.5 21L9.5 18M7.2 15.8L12.2 20.8M6.5 6L18.5 18M21.5 21L18.5 18M20.8 15.8L15.8 20.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    elite: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M6 7C6 11 8 12.5 9.5 13C8.5 15 9 18.5 11.5 20V22.5H16.5V20C19 18.5 19.5 15 18.5 13C20 12.5 22 11 22 7C20.2 9.2 18.6 9.8 17.4 9.5C16.2 8.2 11.8 8.2 10.6 9.5C9.4 9.8 7.8 9.2 6 7Z" fill="currentColor" opacity="0.22"/><path d="M6 7C6 11 8 12.5 9.5 13C8.5 15 9 18.5 11.5 20V22.5H16.5V20C19 18.5 19.5 15 18.5 13C20 12.5 22 11 22 7C20.2 9.2 18.6 9.8 17.4 9.5C16.2 8.2 11.8 8.2 10.6 9.5C9.4 9.8 7.8 9.2 6 7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="11.8" cy="14.5" r="1.4" fill="currentColor"/><circle cx="16.2" cy="14.5" r="1.4" fill="currentColor"/><path d="M12.5 20V22.5M15.5 20V22.5" stroke="currentColor" stroke-width="1.6"/></svg>`,
+    event: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M10 10.2C10 7.6 11.9 6 14.3 6C16.8 6 18.5 7.5 18.5 9.8C18.5 11.6 17.4 12.7 15.7 13.7C14.5 14.4 14 15.1 14 16.5V17.4" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/><circle cx="14" cy="21.4" r="1.8" fill="currentColor"/></svg>`,
+    shop: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M10.5 7.5L12 10.5H16L17.5 7.5L15.2 6H12.8L10.5 7.5Z" fill="currentColor" opacity="0.3"/><path d="M10.5 7.5L12 10.5H16L17.5 7.5M11.5 10.5C8 12 7 15.2 7.4 18.5C7.8 21 10.4 22.5 14 22.5C17.6 22.5 20.2 21 20.6 18.5C21 15.2 20 12 16.5 10.5H11.5Z" fill="currentColor" opacity="0.18"/><path d="M10.5 7.5L12 10.5H16L17.5 7.5M11.5 10.5C8 12 7 15.2 7.4 18.5C7.8 21 10.4 22.5 14 22.5C17.6 22.5 20.2 21 20.6 18.5C21 15.2 20 12 16.5 10.5H11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 13.5V19.5M11.5 16.5H16.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+    rest: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><path d="M14.2 5.5C14.8 8.8 11.2 10.6 11.2 14C11.2 16.1 12.6 17.6 14.3 17.6C16.3 17.6 17.8 15.9 17.8 13.6C17.8 11.7 16.8 10 15.9 8.8C18.5 10.2 20 12.6 20 15.2C20 18.2 17.4 20.2 14 20.2C10.5 20.2 8 18 8 14.8C8 11.2 11.4 8.6 14.2 5.5Z" fill="currentColor" opacity="0.28" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 22.5L20.5 19.8M7.5 19.8L20.5 22.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`,
+    chest: `<svg viewBox="0 0 28 28" class="m-glyph" aria-hidden="true"><rect x="5.5" y="8.5" width="17" height="13.5" rx="2.5" fill="currentColor" opacity="0.2" stroke="currentColor" stroke-width="2"/><path d="M5.5 14H22.5M12.5 12.5H15.5V16.5H12.5Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+  };
+
+  function hashSeed(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+  }
+
   function computeForwardReachable(map, startIds) {
     const nodeById = new Map(map.nodes.map(n => [n.id, n]));
     const vis = new Set();
@@ -8694,6 +8900,19 @@ const UI = (() => {
     });
   }
 
+  function updateMapLegendHighlight() {
+    const activeType = hoveredLegendType || pinnedLegendType;
+    document.querySelectorAll('.map-node[data-node-type]').forEach(el => {
+      const match = !!activeType && el.dataset.nodeType === activeType;
+      el.classList.toggle('legend-hi', match);
+      el.classList.toggle('legend-dim', !!activeType && !match && !el.classList.contains('visited'));
+    });
+    document.querySelectorAll('.map-legend-item[data-legend-type]').forEach(el => {
+      el.classList.toggle('active', el.dataset.legendType === pinnedLegendType);
+      el.classList.toggle('hovering', el.dataset.legendType === hoveredLegendType);
+    });
+  }
+
   function renderMapContent(map, interactive = true) {
     const run = Engine.state.run;
     const pilot = run ? Engine.getPilot(run.pilotId) : null;
@@ -8702,67 +8921,78 @@ const UI = (() => {
     const futureSet = computeForwardReachable(map, reachable);
     const nodeById = new Map(map.nodes.map(n => [n.id, n]));
 
-    // Build traveled edge set from visitedPath (gracefully handles legacy saves too)
+    // Build traveled edge set from visitedPath
     const traveledEdges = new Set();
     const vp = Array.isArray(map.visitedPath) ? map.visitedPath : [];
     for (let i = 0; i < vp.length - 1; i++) {
       traveledEdges.add(`${vp[i]}->${vp[i + 1]}`);
     }
 
-    // Crisp architectural SVG coordinate grid: 600 x 780
-    const VB_W = 600;
-    const VB_H = 780;
-    const colXs = [132, 244, 356, 468];
-    const rowY = (r) => (r === 9 ? 66 : 726 - r * 72);
+    // Generous Slay-the-Spire scroll geometry: 540 x 1140 -> steep 44°-90° climbing paths!
+    const VB_W = 540;
+    const VB_H = 1140;
+    const colXs = [110, 216, 324, 430];
+    const rowY = (r) => (r === 9 ? 94 : 1062 - r * 100);
+    const seedSalt = `${map.act}_${map.bossTid || 'b'}`;
     const nodeCoord = (n) => {
-      const x = n.type === 'boss' ? 300 : colXs[Math.max(0, Math.min(3, n.col))];
-      const y = rowY(n.row);
+      if (n.type === 'boss') {
+        return { x: 270, y: rowY(9), xPct: 50, yPct: (rowY(9) / VB_H) * 100 };
+      }
+      const h = hashSeed(`${seedSalt}_${n.id}`);
+      const jx = ((h % 19) - 9) * 1.1;       // gentle ±10px organic horizontal offset
+      const jy = (((h >> 5) % 11) - 5) * 1.0; // gentle ±5px organic vertical offset
+      const x = colXs[Math.max(0, Math.min(3, n.col))] + jx;
+      const y = rowY(n.row) + jy;
       return { x, y, xPct: (x / VB_W) * 100, yPct: (y / VB_H) * 100 };
     };
 
-    // Determine active playable row for floor-rail highlight
+    const coordsById = new Map();
+    map.nodes.forEach(n => coordsById.set(n.id, nodeCoord(n)));
+
     const activeRows = new Set(reachable.map(id => nodeById.get(id)?.row).filter(r => r !== undefined));
-
-    const icons = { monster:'⚔', elite:'☠', event:'?', shop:'💎', rest:'🔥', chest:'🎁', boss:'👑' };
     const names = { monster:'遭遇战', elite:'精英守卫', event:'星海奇遇', shop:'银河黑市', rest:'星港休整', chest:'星海宝箱', boss:'位面首领' };
+    const textIcons = { monster:'⚔', elite:'☠', event:'?', shop:'💎', rest:'🔥', chest:'🎁', boss:'👑' };
 
-    // Horizontal subtle floor grid lines inside SVG
-    let svgGuides = '';
+    // Subtle left-margin floor markers (clean, zero clutter!)
     let floorRailHtml = '';
     for (let r = 0; r <= 9; r++) {
-      const y = rowY(r);
-      const yPct = (y / VB_H) * 100;
+      const yPct = (rowY(r) / VB_H) * 100;
       const absFloor = (map.act - 1) * 10 + r + 1;
       const isCurRow = activeRows.has(r);
       const rowBadge = r === 9 ? 'BOSS' : `${absFloor}F`;
-      svgGuides += `<line class="map-floor-line ${isCurRow ? 'active' : ''}" x1="58" y1="${y}" x2="554" y2="${y}" vector-effect="non-scaling-stroke" />`;
       floorRailHtml += `<div class="map-floor-tag ${isCurRow ? 'active' : ''} ${r === 9 ? 'is-boss' : ''}" style="top:${yPct.toFixed(3)}%">${rowBadge}</div>`;
     }
 
-    // Build smooth S-curve Bezier SVG paths (trimmed short of circles & labels so lines NEVER slice text!)
+    // Build authentic Slay-the-Spire stepping-stone dotted paths (vector-trimmed + gentle natural bow!)
     const edgePaths = { dim: [], future: [], traveled: [], next: [] };
     map.nodes.forEach(n => {
-      const p1 = nodeCoord(n);
+      const p1 = coordsById.get(n.id);
       n.next.forEach(nid => {
         const t = nodeById.get(nid);
         if (!t) return;
-        const p2 = nodeCoord(t);
-        const sy = p1.y - (n.type === 'boss' ? 28 : 19);
-        const ey = p2.y + (t.type === 'boss' ? 37 : 25);
-        const spanY = sy - ey;
+        const p2 = coordsById.get(nid);
         const dx = p2.x - p1.x;
-        const cp1x = p1.x + dx * 0.18;
-        const cp1y = sy - spanY * 0.54;
-        const cp2x = p2.x - dx * 0.18;
-        const cp2y = ey + spanY * 0.54;
-        const d = `M ${p1.x.toFixed(1)} ${sy.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${ey.toFixed(1)}`;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const padStart = n.type === 'boss' ? 50 : 24;
+        const padEnd = t.type === 'boss' ? 66 : 24;
+        const sx = p1.x + ux * padStart;
+        const sy = p1.y + uy * padStart;
+        const ex = p2.x - ux * padEnd;
+        const ey = p2.y - uy * padEnd;
+        const eh = hashSeed(`${n.id}_${t.id}`);
+        const bow = ((eh % 9) - 4) * 1.9;
+        const mx = (sx + ex) / 2 - uy * bow;
+        const my = (sy + ey) / 2 + ux * bow;
+        const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`;
 
         const isTraveled = traveledEdges.has(`${n.id}->${t.id}`) || (!vp.length && n.visited && t.visited);
         const isNext = (n.id === map.currentNodeId && reachSet.has(t.id));
         const isFuture = futureSet.has(n.id) && futureSet.has(t.id);
         const bucket = isNext ? 'next' : isTraveled ? 'traveled' : isFuture ? 'future' : 'dim';
-        const cls = `map-edge edge-${bucket}`;
-        edgePaths[bucket].push(`<path class="${cls}" data-from="${n.id}" data-to="${t.id}" d="${d}" fill="none" vector-effect="non-scaling-stroke" />`);
+        edgePaths[bucket].push(`<path class="map-edge edge-${bucket}" data-from="${n.id}" data-to="${t.id}" d="${d}" fill="none" />`);
       });
     });
     const svgEdges = [...edgePaths.dim, ...edgePaths.future, ...edgePaths.traveled, ...edgePaths.next].join('');
@@ -8771,8 +9001,9 @@ const UI = (() => {
     const bossIntel = (map.bossTid && BOSS_INTEL[map.bossTid]) ? BOSS_INTEL[map.bossTid] : '';
     const bossShort = bossTpl ? bossTpl.name.replace(/\s*\[.*?\]/, '') : '位面首领';
 
+    // Clean icon-only nodes (ONLY Boss displays a title plaque — zero repetitive Chinese text spam!)
     const nodesHtml = map.nodes.map(n => {
-      const pos = nodeCoord(n);
+      const pos = coordsById.get(n.id);
       const isReach = reachSet.has(n.id);
       const isCur = n.id === map.currentNodeId;
       const isFuture = !isReach && !n.visited && futureSet.has(n.id);
@@ -8789,23 +9020,23 @@ const UI = (() => {
       ].filter(Boolean).join(' ');
 
       const absFloor = (map.act - 1) * 10 + n.row + 1;
-      const tipTitle = (n.type === 'boss' && bossTpl) ? `👑 ${bossShort}` : `${icons[n.type]} ${names[n.type]}`;
+      const tipTitle = (n.type === 'boss' && bossTpl) ? `👑 ${bossShort}` : `${textIcons[n.type]} ${names[n.type]}`;
       const tipSub = n.type === 'boss' ? `第 ${absFloor} 层 · 本幕位面首领` : `第 ${absFloor} 层`;
       const tipBody = (n.type === 'boss' && bossIntel)
         ? `${bossIntel}${interactive && isReach ? '（点击跃迁决战！）' : ''}`
-        : (interactive && isReach ? '点击跃迁进入此节点！（悬停可预览前方整条航线）' : isCur ? '当前所在星域节点' : n.visited ? '已探索节点' : isFuture ? '前方可达航线节点（悬停可预览分支）' : '其他航线分支');
+        : (interactive && isReach ? '点击跃迁进入此节点！（悬停可预览前方完整航线）' : isCur ? '当前所在星域节点' : n.visited ? '已探索节点' : isFuture ? '前方可达航线节点（悬停可预览分支）' : '已错过分支');
 
       const innerContent = (n.type === 'boss' && bossTpl && bossTpl.sprite)
-        ? `<img class="map-boss-thumb" src="${bossTpl.sprite}" alt="${bossShort}" /><span class="map-boss-crown">👑</span>`
-        : `<span class="map-node-icon">${icons[n.type]}</span>`;
+        ? `<img class="map-boss-thumb" src="${bossTpl.sprite}" alt="${bossShort}" /><span class="map-boss-crown">👑</span><span class="map-boss-nameplate">${bossShort}</span>`
+        : `<span class="map-node-icon">${MAP_SVG_ICONS[n.type] || textIcons[n.type]}</span>`;
 
       const statusBadge = isCur && pilot
         ? `<img class="map-here-badge" src="${pilot.portrait}" alt="${pilot.name}" />`
-        : (n.visited && !isCur ? `<span class="map-done-badge">✓</span>` : '');
+        : (n.visited && !isCur ? `<span class="map-done-stamp">✓</span>` : '');
 
       const canClick = interactive && isReach;
       return `
-        <button type="button" class="${cls}" data-node-id="${n.id}"
+        <button type="button" class="${cls}" data-node-id="${n.id}" data-node-type="${n.type}"
           style="left:${pos.xPct.toFixed(3)}%;top:${pos.yPct.toFixed(3)}%"
           ${canClick ? `data-act="enter_node" data-id="${n.id}"` : 'tabindex="-1"'}
           data-tip-t="${tipTitle}"
@@ -8813,18 +9044,20 @@ const UI = (() => {
           data-tip-b="${tipBody}">
           ${innerContent}
           ${statusBadge}
-          <span class="map-node-lbl">${n.type === 'boss' ? bossShort : names[n.type]}</span>
         </button>`;
     }).join('');
 
     return `
-      <div class="map-inner">
-        <svg class="map-svg" viewBox="0 0 ${VB_W} ${VB_H}" preserveAspectRatio="none">
-          ${svgGuides}
-          ${svgEdges}
-        </svg>
-        ${floorRailHtml}
-        ${nodesHtml}
+      <div class="map-scroll-sheet">
+        <div class="map-scroll-ornament top">✦ 星 域 航 图 · ACT ${map.act} ✦</div>
+        <div class="map-inner">
+          <svg class="map-svg" viewBox="0 0 ${VB_W} ${VB_H}" preserveAspectRatio="none">
+            ${svgEdges}
+          </svg>
+          ${floorRailHtml}
+          ${nodesHtml}
+        </div>
+        <div class="map-scroll-ornament bottom">▲ 向上攀登尖塔 · 拖动或滚轮浏览航线 ▲</div>
       </div>`;
   }
 
@@ -8932,11 +9165,26 @@ const UI = (() => {
     const bossIntel = (bossTid && BOSS_INTEL[bossTid]) || '';
     const bossShort = bossTpl ? bossTpl.name.replace(/\s*\[.*?\]/, '') : '位面首领';
 
+    const legendItems = [
+      { type: 'monster', label: '遭遇战', sub: '常规敌机' },
+      { type: 'elite', label: '精英守卫', sub: '必掉遗物' },
+      { type: 'event', label: '星海奇遇', sub: '随机事件' },
+      { type: 'shop', label: '银河黑市', sub: '购牌删牌' },
+      { type: 'rest', label: '星港休整', sub: '回血/锻造' },
+      { type: 'chest', label: '星海宝箱', sub: '免费遗物' },
+    ];
+
     return `
       <div class="map-screen">
-        <div class="map-viewport" id="map-scroll-box">
-          <button class="map-scout-tip" data-act="open_boss_intel" title="点击查看本幕位面首领详细情报">🗺 悬停节点预览完整航线 · 👑 本幕首领：${bossShort}（点看情报）</button>
-          ${renderMapContent(run.map, true)}
+        <div class="map-stage-wrap">
+          <div class="map-viewport" id="map-scroll-box">
+            ${renderMapContent(run.map, true)}
+          </div>
+          <div class="map-float-ctrls">
+            <button class="map-jump-btn" data-act="map_jump_boss" title="滚动到顶层查看首领与终段航线">👑 顶层首领</button>
+            <button class="map-jump-btn" data-act="map_jump_here" title="回到当前可选楼层">📍 当前层</button>
+            <button class="map-jump-btn" data-act="open_boss_intel" title="查看本幕位面首领详细机制">📋 首领情报</button>
+          </div>
         </div>
         <aside class="map-sidebar">
           <div class="map-act-title">${info.name}</div>
@@ -8955,25 +9203,27 @@ const UI = (() => {
               </div>
             </div>` : ''}
           <p style="font-size:11.5px;color:#cdd4f4;line-height:1.45">${info.desc}</p>
-          <div class="map-legend">
-            <div class="map-legend-item">⚔ 遭遇战</div>
-            <div class="map-legend-item">☠ 精英(掉遗物)</div>
-            <div class="map-legend-item">? 星海奇遇</div>
-            <div class="map-legend-item">💎 银河黑市</div>
-            <div class="map-legend-item">🔥 休整/锻造</div>
-            <div class="map-legend-item">🎁 宝箱遗物</div>
-            <div class="map-legend-item" style="grid-column:span 2">👑 第 ${run.act * 10} 层位面首领（掉落金卡+Boss遗物）</div>
+          <div class="map-legend-wrap">
+            <div class="map-legend-head">🗺 图例筛选（悬停/点击高亮同类房间）</div>
+            <div class="map-legend">
+              ${legendItems.map(it => `
+                <button type="button" class="map-legend-item type-${it.type} ${pinnedLegendType===it.type?'active':''}"
+                  data-act="toggle_legend" data-id="${it.type}" data-legend-type="${it.type}">
+                  <span class="mli-ico">${MAP_SVG_ICONS[it.type]}</span>
+                  <span class="mli-txt"><b>${it.label}</b><small>${it.sub}</small></span>
+                </button>`).join('')}
+            </div>
           </div>
           <div class="dossier-box">
             <div class="dossier-box-head"><span>📊 本局进度</span></div>
             <div class="dossier-box-body">
               <div>已探索：${run.floor} 层 · 击败精英：${run.stats.elitesSlain}</div>
               <div>牌库规模：${run.deck.length} 张（升级 ${run.deck.filter(c=>c.upgraded).length} 张）</div>
-              <div>星核遗物：${run.relics.length} 件</div>
+              <div>星核遗物：${run.relics.length} 件${run.hextechs?.length ? ` · 海克斯：${run.hextechs.length} 枚` : ''}</div>
             </div>
           </div>
-          <div style="font-size:11px;color:var(--gold);line-height:1.4">
-            💡 点击金色脉冲高亮节点即可推进！所有进度自动云端保存。
+          <div style="font-size:11px;color:var(--gold);line-height:1.42">
+            💡 拖动星图或滚轮浏览全塔；悬停任意节点点亮前方航线；点击金色脉冲图标即可出击！
           </div>
         </aside>
       </div>`;
@@ -9091,7 +9341,7 @@ const UI = (() => {
       else if (e.phase === 1) specBadge = `<div class="enemy-special-badge">✦ 一阶段（拥有觉醒复活）</div>`;
       else if (e.phase === 2) specBadge = `<div class="enemy-special-badge" style="color:#ff6b7a">🔥 二阶段·星神觉醒</div>`;
       if (e.prismaticResonance > 0) {
-        specBadge += `<div class="enemy-special-badge hx-res-badge" data-tip-t="🌈 棱彩海克斯共鸣" data-tip-b="因你持有 ${e.prismaticResonance} 枚棱彩海克斯，该强敌最大生命提升 +${e.prismaticResonance * 12}%！">🌈 棱彩共鸣 +${e.prismaticResonance * 12}%HP</div>`;
+        specBadge += `<div class="enemy-special-badge hx-res-badge" data-tip-t="🌈 棱彩海克斯共鸣" data-tip-b="因你持有 ${e.prismaticResonance} 枚棱彩海克斯，该强敌最大生命提升 +${e.prismaticResonance * 15}%！">🌈 棱彩共鸣 +${e.prismaticResonance * 15}%HP</div>`;
       }
       const eDelay = (enemyFloatDelay - eIdx * 0.45).toFixed(3);
 
@@ -9784,7 +10034,9 @@ const UI = (() => {
     cancelPointerDrag();
     hoveredHandIdx = -1;
     hoveredMapNodeId = null;
+    hoveredLegendType = null;
     const st = Engine.state;
+    if (st.screen !== 'map') pinnedLegendType = null;
     if (st.screen !== 'combat') {
       beams.length = 0;
       particles.length = 0;
@@ -9838,14 +10090,20 @@ const UI = (() => {
       }
     }
 
-    // Auto-scroll map to reachable node comfortably in lower view
-    if (st.screen === 'map') {
-      const box = document.getElementById('map-scroll-box');
-      const reachEl = box && box.querySelector('.map-node.reachable');
+    // Auto-scroll map to reachable node comfortably in lower view (works for main map & map_peek modal!)
+    if (st.screen === 'map' || (activeModal && activeModal.type === 'map_peek')) {
+      const box = st.screen === 'map'
+        ? document.getElementById('map-scroll-box')
+        : document.querySelector('.modal-backdrop .modal-body');
+      const reachEl = box && (box.querySelector('.map-node.reachable') || box.querySelector('.map-node.peek-next') || box.querySelector('.map-node.current'));
       if (box && reachEl) {
-        const targetY = reachEl.offsetTop - box.clientHeight * 0.78;
+        const boxRect = box.getBoundingClientRect();
+        const rRect = reachEl.getBoundingClientRect();
+        const relTop = (rRect.top - boxRect.top) + box.scrollTop;
+        const targetY = relTop - box.clientHeight * 0.76;
         box.scrollTop = Math.max(0, targetY);
       }
+      if (pinnedLegendType) updateMapLegendHighlight();
     } else if (st.screen === 'combat') {
       updateTargetHoverPreview();
     }
@@ -9951,7 +10209,34 @@ const UI = (() => {
         case 'toggle_mute': AudioSFX.toggleMute(); render(); break;
         case 'toggle_speed': Engine.toggleFastMode(); break;
         case 'toggle_log': logDrawerOpen = !logDrawerOpen; AudioSFX.click(); render(); break;
-        case 'enter_node': Engine.enterMapNode(id); break;
+        case 'enter_node':
+          pinnedLegendType = null;
+          hoveredLegendType = null;
+          Engine.enterMapNode(id);
+          break;
+        case 'toggle_legend':
+          pinnedLegendType = (pinnedLegendType === id ? null : id);
+          AudioSFX.click();
+          updateMapLegendHighlight();
+          break;
+        case 'map_jump_boss': {
+          const box = document.getElementById('map-scroll-box');
+          if (box) box.scrollTo({ top: 0, behavior: 'smooth' });
+          AudioSFX.click();
+          break;
+        }
+        case 'map_jump_here': {
+          const box = document.getElementById('map-scroll-box');
+          const reachEl = box && (box.querySelector('.map-node.reachable') || box.querySelector('.map-node.current'));
+          if (box && reachEl) {
+            const boxRect = box.getBoundingClientRect();
+            const rRect = reachEl.getBoundingClientRect();
+            const relTop = (rRect.top - boxRect.top) + box.scrollTop;
+            box.scrollTo({ top: Math.max(0, relTop - box.clientHeight * 0.76), behavior: 'smooth' });
+          }
+          AudioSFX.click();
+          break;
+        }
         case 'click_hand': {
           pendingPotionSlot = -1;
           const cb = Engine.state.combat;
@@ -10092,10 +10377,19 @@ const UI = (() => {
       }
     });
 
-    // Smooth Pointer-Event Card Drag-and-Drop (Mouse + Touch, zero native ghost/cursor glitches)
+    // Smooth Pointer-Event Card Drag-and-Drop & Authentic StS Map Click-Drag Panning
     app.addEventListener('pointerdown', (ev) => {
       if (ev.pointerType === 'mouse' && ev.button !== 0) return;
       const st = Engine.state;
+      // Map click-and-drag scroll panning (mouse only; touch already scrolls natively!)
+      if (ev.pointerType === 'mouse' && !ev.target.closest('.map-node.reachable') && !ev.target.closest('button')) {
+        const mapBox = ev.target.closest('#map-scroll-box');
+        if (mapBox) {
+          mapPanState = { box: mapBox, startY: ev.clientY, startScroll: mapBox.scrollTop, moved: false };
+          mapBox.classList.add('is-panning');
+          return;
+        }
+      }
       if (st.screen !== 'combat' || !st.combat || st.combat.phase !== 'player' || activeModal || st.picker) return;
       const cardEl = ev.target.closest('.hand-fan .game-card.playable[data-act="click_hand"]');
       if (!cardEl) return;
@@ -10132,6 +10426,12 @@ const UI = (() => {
 
     window.addEventListener('pointermove', (ev) => {
       pointerPos = { x: ev.clientX, y: ev.clientY };
+      if (mapPanState) {
+        const dy = ev.clientY - mapPanState.startY;
+        if (Math.abs(dy) > 4) mapPanState.moved = true;
+        mapPanState.box.scrollTop = mapPanState.startScroll - dy;
+        return;
+      }
       if (!dragState || ev.pointerId !== dragState.pointerId) return;
       const dx = ev.clientX - dragState.startX;
       const dy = ev.clientY - dragState.startY;
@@ -10228,6 +10528,14 @@ const UI = (() => {
     });
 
     window.addEventListener('pointerup', (ev) => {
+      if (mapPanState) {
+        mapPanState.box.classList.remove('is-panning');
+        if (mapPanState.moved) {
+          suppressNextClick = true;
+          requestAnimationFrame(() => { suppressNextClick = false; });
+        }
+        mapPanState = null;
+      }
       if (!dragState || ev.pointerId !== dragState.pointerId) return;
       const ds = dragState;
       if (!ds.active) {
@@ -10296,6 +10604,11 @@ const UI = (() => {
           updateMapHoverPreview();
         }
       }
+      const legItem = ev.target.closest('.map-legend-item[data-legend-type]');
+      if (legItem && hoveredLegendType !== legItem.dataset.legendType) {
+        hoveredLegendType = legItem.dataset.legendType;
+        updateMapLegendHighlight();
+      }
       const card = ev.target.closest('.hand-fan .game-card');
       if (card) {
         if (!ev.relatedTarget || !card.contains(ev.relatedTarget)) AudioSFX.hover();
@@ -10326,6 +10639,13 @@ const UI = (() => {
         if (hoveredMapNodeId === mapNode.dataset.nodeId) {
           hoveredMapNodeId = null;
           updateMapHoverPreview();
+        }
+      }
+      const legItem = ev.target.closest('.map-legend-item[data-legend-type]');
+      if (legItem && (!ev.relatedTarget || !legItem.contains(ev.relatedTarget))) {
+        if (hoveredLegendType === legItem.dataset.legendType) {
+          hoveredLegendType = null;
+          updateMapLegendHighlight();
         }
       }
       const card = ev.target.closest('.hand-fan .game-card');
