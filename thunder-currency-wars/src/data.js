@@ -83,7 +83,7 @@ function getRankByIdx(idx) {
 const SYNERGIES = {
   federation: {
     id: 'federation', name: '地球联邦', kind: '派系', color: '#60a5fa',
-    levels: [2, 4, 6],
+    levels: [2, 4, 5],
     desc: '全队射速与弹幕排数提升，高阶激活联邦火力网',
     bonuses: [
       { fireRate: 0.18, extraShot: 0, text: '全队攻速 +18%' },
@@ -112,10 +112,10 @@ const SYNERGIES = {
   frost: {
     id: 'frost', name: '绝对零度', kind: '派系', color: '#38bdf8',
     levels: [2, 3],
-    desc: '冰霜弹幕减速敌机与敌方弹幕，并提升护盾上限',
+    desc: '冰霜弹幕减速敌机与敌方弹幕，提升护盾上限并触发碎冰增伤',
     bonuses: [
-      { slow: 0.22, shieldBonus: 0.20, text: '敌弹速度 -22%，编队护盾 +20%' },
-      { slow: 0.42, shieldBonus: 0.45, text: '敌弹速度 -42%，编队护盾 +45%，周期冻结敌机' },
+      { slow: 0.22, shieldBonus: 0.22, text: '敌弹减速 22%，编队护盾 +22%' },
+      { slow: 0.40, shieldBonus: 0.48, dmg: 0.18, text: '敌弹减速 40%，编队护盾 +48%，每 5 秒冰封敌机，碎冰全队增伤 +18%' },
     ],
   },
   night: {
@@ -123,9 +123,9 @@ const SYNERGIES = {
     levels: [2, 3, 4],
     desc: '后台支援充能大幅加速，并周期召唤超维分身斩击清弹',
     bonuses: [
-      { supportSpeed: 0.30, text: '后台支援频率 +30%' },
-      { supportSpeed: 0.60, slash: true, text: '后台支援 +60%，每 4 秒释放超维剑气斩消敌弹' },
-      { supportSpeed: 1.00, slash: true, dmg: 0.35, text: '后台支援 +100%，双倍超维剑气，全队伤害 +35%' },
+      { supportSpeed: 0.24, text: '后台支援频率 +24%' },
+      { supportSpeed: 0.44, slash: true, text: '后台支援 +44%，每 4 秒释放超维剑气斩碎敌弹' },
+      { supportSpeed: 0.62, slash: true, dmg: 0.16, text: '后台支援 +62%，高频双刃剑气清弹，全队增伤 +16%' },
     ],
   },
   mars: {
@@ -141,10 +141,10 @@ const SYNERGIES = {
   laser: {
     id: 'laser', name: '穿透激光', kind: '职能', color: '#22d3ee',
     levels: [2, 4],
-    desc: '激光与穿甲弹幕穿透多个敌人，对高血量 BOSS 增伤',
+    desc: '激光与穿甲弹幕穿透多个敌人，提升全队增伤并对首领额外重创',
     bonuses: [
-      { pierce: 1, bossDmg: 0.18, text: '弹幕额外穿透 +1 目标，对首领伤害 +18%' },
-      { pierce: 3, bossDmg: 0.45, text: '弹幕额外穿透 +3 目标，对首领伤害 +45%' },
+      { pierce: 1, dmg: 0.10, bossDmg: 0.18, text: '弹幕穿透 +1 目标，全队增伤 +10%，对首领独立增伤 +18%' },
+      { pierce: 3, dmg: 0.22, bossDmg: 0.42, text: '弹幕穿透 +3 目标，全队增伤 +22%，对首领独立增伤 +42%' },
     ],
   },
   barrage: {
@@ -184,7 +184,7 @@ const UNITS = [
     synergies: ['federation', 'barrage'], prefRow: 'front',
     atk: 24, hp: 170, rate: 3.6, pattern: 'spread', color: '#a78bfa',
     recGear: ['grav', 'beam', 'fort'], altGear: ['volt', 'over', 'omni'],
-    skillName: '三向脉冲', skillDesc: '前排领航：高速三向脉冲齐射；位置赋能提升 +25% 攻速。',
+    skillName: '三向脉冲', skillDesc: '前排领航：高速三向脉冲齐射；前台位置赋能提升 +25% 攻击与 +15% 攻速。',
   },
   {
     id: 'p02', name: '雷霆尖锋', cost: 1, sprite: 'sp_p02', icon: 'ic_p02',
@@ -196,7 +196,7 @@ const UNITS = [
   {
     id: 'p03', name: '怒火凤凰', cost: 1, sprite: 'sp_p03', icon: 'ic_p03',
     synergies: ['phoenix', 'barrage'], prefRow: 'back',
-    atk: 26, hp: 145, rate: 2.4, pattern: 'missile', color: '#fb7185',
+    atk: 26, hp: 145, rate: 2.4, pattern: 'missile', color: '#fb923c',
     recGear: ['over', 'mint', 'grav'], altGear: ['beam', 'volt', 'omni'],
     skillName: '烈焰飞弹', skillDesc: '后台支援：周期发射追踪烈焰飞弹并叠加燃素印记。',
   },
@@ -235,7 +235,7 @@ const UNITS = [
     synergies: ['night', 'overdrive'], prefRow: 'front',
     atk: 42, hp: 220, rate: 3.3, pattern: 'blade', color: '#c084fc',
     recGear: ['over', 'beam', 'grav'], altGear: ['volt', 'moon', 'omni'],
-    skillName: '暗黑超维刃', skillDesc: '前排领航：发射弧形暗夜刀光，暴走期间伤害暴增！',
+    skillName: '暗黑超维刃', skillDesc: '前排领航：发射弧形暗夜刀光，超级暴走期间额外增伤 +35%！',
   },
 
   // 3-Cost
@@ -244,14 +244,14 @@ const UNITS = [
     synergies: ['phoenix', 'overdrive'], prefRow: 'front',
     atk: 58, hp: 280, rate: 3.5, pattern: 'flame', color: '#f97316',
     recGear: ['over', 'grav', 'beam'], altGear: ['moon', 'fort', 'volt'],
-    skillName: '燃素升温炮', skillDesc: '持续命中不断升温，每轮叠加 2 层燃素并引爆烈焰冲击波！',
+    skillName: '燃素升温炮', skillDesc: '每发叠加 2 层燃素，叠满 5 层触发 55% 攻击小型燃爆冲击（激活凤凰羁绊升级为强力燃爆）！',
   },
   {
     id: 'p10', name: '星河守望', cost: 3, sprite: 'sp_p10', icon: 'ic_p10',
     synergies: ['frost', 'wealth'], prefRow: 'back',
     atk: 48, hp: 265, rate: 2.4, pattern: 'prism', color: '#38bdf8',
     recGear: ['mint', 'moon', 'soul'], altGear: ['over', 'fort', 'omni'],
-    skillName: '时空折跃补给', skillDesc: '后台支援：周期为前台回复护盾、冻结敌弹并空投黄金星币！',
+    skillName: '时空折跃补给', skillDesc: '后台支援：周期回复护盾、释放冰晶脉冲减速附近敌弹(-30%)并空投黄金星币！',
   },
   {
     id: 'p12', name: '超验幽灵', cost: 3, sprite: 'sp_p12', icon: 'ic_p12',
@@ -281,7 +281,7 @@ const UNITS = [
   {
     id: 'm02', name: '自由悍将', cost: 5, sprite: 'sp_m02', icon: 'ic_m02', isMars: true,
     synergies: ['mars', 'federation', 'barrage'], prefRow: 'front',
-    atk: 118, hp: 480, rate: 4.5, pattern: 'mars_barrage', color: '#fb7185',
+    atk: 118, hp: 480, rate: 4.5, pattern: 'mars_barrage', color: '#38e0ff',
     recGear: ['grav', 'beam', 'fort'], altGear: ['volt', 'over', 'soul'],
     skillName: '自由全弹发射', skillDesc: '【传奇战神】前台全弹齐射+跟踪导弹暴雨，清屏统治力拉满！',
   },
@@ -302,7 +302,7 @@ const UNITS = [
   {
     id: 'm04', name: '冰河领主', cost: 5, sprite: 'sp_m04', icon: 'ic_m04', isMars: true,
     synergies: ['mars', 'frost', 'wealth'], prefRow: 'back',
-    atk: 112, hp: 450, rate: 3.0, pattern: 'mars_glacier', color: '#38bdf8',
+    atk: 112, hp: 450, rate: 3.45, pattern: 'mars_glacier', color: '#38bdf8',
     recGear: ['mint', 'over', 'grav'], altGear: ['moon', 'soul', 'beam'],
     skillName: '绝对零度印钞', skillDesc: '【传奇战神】后台周期冻结全场敌机并空投钻石星币雨，攻财双绝！',
   },
@@ -311,26 +311,26 @@ const UNITS = [
     synergies: ['mars', 'night', 'overdrive'], prefRow: 'back',
     atk: 116, hp: 440, rate: 3.6, pattern: 'mars_feather', color: '#f472b6',
     recGear: ['over', 'mint', 'volt'], altGear: ['grav', 'beam', 'moon'],
-    skillName: '千影羽翼共舞', skillDesc: '【传奇战神】后台赋予全队 +35% 攻速，漫天跟踪光羽狂暴追击！',
+    skillName: '千影羽翼共舞', skillDesc: '【传奇战神】赋予全队 +25% 独立攻速光环，后台漫天跟踪光羽狂暴追击！',
   },
 ];
 
 const UNIT_MAP = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
-// Shop odds by team level (Lv 1 to Lv 10; up to 10 deployed: 4 front + 6 back!)
-const LEVEL_CAP = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10];
-const LEVEL_XP = [0, 2, 4, 6, 10, 14, 20, 28, 38, 50, 999];
+// Shop odds by team level (HSR Currency Wars: start Lv.3, Lv.N = N deploy cap!)
+const LEVEL_CAP = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const LEVEL_XP = [0, 2, 2, 4, 8, 12, 20, 32, 48, 64, 999];
 const SHOP_ODDS = {
   1: [100, 0, 0, 0, 0],
-  2: [75, 25, 0, 0, 0],
-  3: [55, 33, 12, 0, 0],
-  4: [42, 34, 18, 6, 0],
-  5: [30, 32, 24, 11, 3],
-  6: [20, 28, 28, 17, 7],
-  7: [14, 22, 28, 24, 12],
-  8: [10, 16, 24, 28, 22],
-  9: [6, 12, 20, 32, 30],
-  10: [4, 8, 16, 32, 40],
+  2: [85, 15, 0, 0, 0],
+  3: [75, 25, 0, 0, 0],
+  4: [55, 35, 10, 0, 0],
+  5: [40, 35, 20, 5, 0],
+  6: [28, 32, 27, 13, 0],
+  7: [19, 26, 30, 21, 4],
+  8: [14, 20, 26, 28, 12],
+  9: [10, 15, 22, 31, 22],
+  10: [8, 12, 18, 30, 32],
 };
 
 // Base Gear (6) + Advanced Mars Gear (9)
@@ -441,7 +441,7 @@ const GUIDE_COMPS = [
     badge: 'S+ 新手首选 · 赌3★神阵',
     color: '#60a5fa',
     summary: '致敬星铁1费反重力流！低费追3★雷霆突击叠加无限射速，6后台火力全开+自由悍将全屏弹幕轰炸。',
-    synergies: ['地球联邦(6)', '弹幕风暴(4)', '星海战神(2)'],
+    synergies: ['地球联邦(5)', '弹幕风暴(4)', '星海战神(2)'],
     frontUnits: ['p01', 'p02', 'm02', 'p13'],
     backUnits: ['p05', 'p06', 'p12', 'p03', 'm08', 'p10'],
     carries: ['p01', 'm02'],
@@ -450,7 +450,7 @@ const GUIDE_COMPS = [
       { unitId: 'm02', role: '后期战神主C', items: ['grav', 'beam', 'fort'] },
       { unitId: 'p06', role: '经济核心辅助', items: ['mint'] },
     ],
-    tips: '前期存钱吃满 50 星币利息，在 Lv.3~Lv.4 慢D把【雷霆突击】追到 3★ 并合出【反重力推进器】；利用 4/9 关打包补给快速升 9 人口，满编 6 后台支援火力覆盖全屏！',
+    tips: '前期存钱吃满 50 星币利息（+5息），在 Lv.4~Lv.5 慢D把【雷霆突击】追到 3★ 并合出【反重力推进器】叠加无限攻速转攻击；中后期冲刺 Lv.9~10 满编 6 后台！',
   },
   {
     id: 'guide_phoenix_od',
@@ -492,7 +492,7 @@ const GUIDE_COMPS = [
     badge: 'A+ 经济碾压 · 越富越强',
     color: '#38bdf8',
     summary: '3财富枢纽把存款星币转化为全队巨额增伤！搭配奖励关与遭遇悬赏，轻松攒百币拉满10人口战神阵！',
-    synergies: ['绝对零度(3)', '财富枢纽(3)', '地球联邦(4)'],
+    synergies: ['绝对零度(3)', '财富枢纽(3)', '地球联邦(5)'],
     frontUnits: ['p08', 'p01', 'p02', 'm02'],
     backUnits: ['m04', 'p10', 'p06', 'p05', 'm08', 'p03'],
     carries: ['m04', 'p08'],
@@ -541,7 +541,7 @@ const ENVIRONMENTS = [
   },
   {
     id: 'mars_era', name: '战神降临纪元', icon: '👑', color: '#f472b6',
-    desc: '商店高费战机与 5 费传奇战神刷新概率大幅提前，4级即可刷出战神！',
+    desc: '商店高费与 5 费战神刷新大幅提前，Lv.5 即可刷出传奇战神，高费概率全面提升！',
     effect: { highTierBoost: true },
   },
   {
@@ -560,20 +560,55 @@ const ENVIRONMENTS = [
 const STRATEGIES = [
   { id: 'compound_king', name: '复利之王', tier: 'gold', desc: '立即获得 14 星币，且最大利息上限 +3！', apply: (g) => { g.gold += 14; g.maxInterest += 3; } },
   { id: 'free_roll_pass', name: '无限黑市券', tier: 'silver', desc: '立即获得 5 次免费刷新，且后续每回合 +1 次免费刷新。', apply: (g) => { g.freeRerolls += 5; g.freeRerollsPerRound += 1; } },
-  { id: 'fast_level', name: '跃迁扩编协议', tier: 'gold', desc: '编队等级立即 +1（突破人口上限），并获得 6 星币！', apply: (g) => { g.gainXp(999, true); g.gold += 6; } },
+  {
+    id: 'fast_level',
+    name: '跃迁扩编协议',
+    tier: 'gold',
+    desc: '编队等级立即 +1（提升人口上限），并获得 6 星币！（满级 Lv.10 自动改为补偿 +20 星币 + 3 次免费刷新）',
+    apply: (g) => {
+      if (g.level >= 10) {
+        g.gold += 20;
+        g.freeRerolls += 3;
+        return '已达满级 Lv.10，自动改为补偿 +20 星币 + 3 次免费刷新！';
+      }
+      g.gainXp(999, true);
+      g.gold += 6;
+      return `编队直升 Lv.${g.level}（人口上限 ${g.getMaxDeploy()}），并获得 +6 星币！`;
+    },
+  },
   { id: 'mars_airdrop', name: '战神紧急空投', tier: 'prismatic', desc: '立即空投 1 架随机 5 费传奇战神 + 1 件进阶战神装备！', apply: (g) => { g.grantRandomMars(); g.grantRandomAdvItem(); } },
-  { id: 'gear_foundry', name: '雷霆军工坊', tier: 'gold', desc: '立即获得 3 件简易装备与 1 把额外拆装体验。', apply: (g) => { g.grantRandomBaseItem(); g.grantRandomBaseItem(); g.grantRandomBaseItem(); } },
+  { id: 'gear_foundry', name: '雷霆军工坊', tier: 'gold', desc: '立即获得 3 件随机简易装备，快速锻造战神进阶神装！', apply: (g) => { g.grantRandomBaseItem(); g.grantRandomBaseItem(); g.grantRandomBaseItem(); } },
   { id: 'super_overdrive', name: '永恒暴走芯片', tier: 'prismatic', desc: '全队伤害 +28%，超级暴走持续时间延长 50%！', apply: (g) => { g.globalBuffs.dmg += 0.28; g.globalBuffs.odDur += 0.50; } },
   { id: 'emergency_heal', name: '星港紧急维修', tier: 'silver', desc: '立即恢复 35 点指挥官生命，编队护盾上限 +30%！', apply: (g) => { g.cmdHp = Math.min(g.maxCmdHp, g.cmdHp + 35); g.globalBuffs.shield += 0.30; } },
   { id: 'glass_cannon', name: '零和风险投资', tier: 'prismatic', desc: '全队伤害 +45%，攻速 +25%，每次胜利额外掠夺 +5 星币！', apply: (g) => { g.globalBuffs.dmg += 0.45; g.globalBuffs.rate += 0.25; g.globalBuffs.winGold += 5; } },
   { id: 'backline_amp', name: '僚机协同矩阵', tier: 'gold', desc: '后台支援机位输出与频率 +50%，并立即赠送 8 星币。', apply: (g) => { g.globalBuffs.backAmp += 0.50; g.gold += 8; } },
   { id: 'frontline_ace', name: '王牌领航赋能', tier: 'gold', desc: '前台领航战机获得双倍位置赋能效果，护盾 +35%！', apply: (g) => { g.globalBuffs.frontAmp += 0.35; g.globalBuffs.shield += 0.35; } },
-  { id: 'star_dup', name: '量子升星复制器', tier: 'prismatic', desc: '立即复制你当前最高星级/最高费的 1 架战机（触发三合一升星！）', apply: (g) => { g.duplicateBestUnit(); } },
+  { id: 'star_dup', name: '量子升星复制器', tier: 'prismatic', desc: '优先复制即将升星（2/3或8/9）或最高星/最高费的未满星战机（全员满 3★ 自动补偿 +18 星币！）', apply: (g) => g.duplicateBestUnit() },
   { id: 'crit_storm', name: '超维暴击协议', tier: 'silver', desc: '全队暴击率 +25%，暴击伤害 +45%！', apply: (g) => { g.globalBuffs.critRate += 0.25; g.globalBuffs.critDmg += 0.45; } },
   { id: 'bomb_stockpile', name: '终极兵器弹药库', tier: 'silver', desc: '每场空战额外携带 +1 枚终极雷霆爆弹，且爆弹伤害翻倍！', apply: (g) => { g.globalBuffs.extraBomb += 1; g.globalBuffs.bombDmg += 1.0; } },
   { id: 'tax_rebate', name: '星际退税法案', tier: 'silver', desc: '立即获得 10 星币；每次购买经验返还 1 星币。', apply: (g) => { g.gold += 10; g.globalBuffs.xpRebate += 1; } },
   { id: 'crystal_magnet', name: '全屏超导磁铁', tier: 'silver', desc: '战斗中自动吸附全屏水晶与道具，击杀额外 +15% 掉币！', apply: (g) => { g.globalBuffs.fullMagnet = true; g.globalBuffs.goldDrop += 0.15; } },
 ];
+
+function buildEncounterTierDesc(tier) {
+  const rewards = [];
+  if (tier.bonusGold > 0) { rewards.push(`+${tier.bonusGold} 星币`); }
+  if (tier.rewardBase > 0) { rewards.push(`${tier.rewardBase} 件简易装备`); }
+  if (tier.rewardAdv > 0) { rewards.push(`${tier.rewardAdv} 件战神进阶装`); }
+  if (tier.rewardUnitCost > 0) {
+    rewards.push(tier.rewardUnitCost >= 4 ? `1 架 ${tier.rewardUnitCost}~5 费高费/传奇战机` : `1 架 ${tier.rewardUnitCost} 费以上战机`);
+  }
+  const rewardStr = rewards.join(' + ');
+  const hpTxt = `×${Number(tier.hpMult).toFixed(2)}`;
+  const dmgTxt = `×${Number(tier.dmgMult).toFixed(2)}`;
+  if (tier.id === 'low') {
+    return `敌舰血量 ${hpTxt} / 火力 ${dmgTxt}。适合阵容尚未成型时稳血过渡，胜利稳拿 ${rewardStr}。`;
+  }
+  if (tier.id === 'mid') {
+    return `敌舰血量 ${hpTxt} / 火力 ${dmgTxt}。击败赏金舰队可赢取 ${rewardStr}！`;
+  }
+  return `敌舰血量 ${hpTxt} / 火力 ${dmgTxt}！战败扣血 ×${Number(tier.cmdLossMult).toFixed(2)}；若成功击溃直接爆出 ${rewardStr}！`;
+}
 
 // Encounter Difficulty Tiers (致敬星铁货币战争「遭遇节点」自选难度博弈!)
 const ENCOUNTER_TIERS = [
@@ -586,11 +621,11 @@ const ENCOUNTER_TIERS = [
     hpMult: 0.88,
     dmgMult: 0.88,
     cmdLossMult: 0.75,
-    bonusGold: 6,
+    bonusGold: 5,
     rewardBase: 1,
     rewardAdv: 0,
     rewardUnitCost: 0,
-    desc: '敌舰强度 ×0.88。适合阵容尚未成型时稳血过渡，胜利稳拿 +6 星币与 1 件简易装备。',
+    desc: '',
   },
   {
     id: 'mid',
@@ -598,14 +633,14 @@ const ENCOUNTER_TIERS = [
     badge: '风险适中 · 双倍军工',
     tierClass: 'tier-gold',
     color: '#ffe08a',
-    hpMult: 1.28,
-    dmgMult: 1.18,
+    hpMult: 1.25,
+    dmgMult: 1.15,
     cmdLossMult: 1.0,
-    bonusGold: 12,
+    bonusGold: 10,
     rewardBase: 2,
     rewardAdv: 0,
     rewardUnitCost: 2,
-    desc: '敌舰强度 ×1.28。击败赏金舰队可赢取 +12 星币、2 件简易装备及 1 架随机 2/3 费战机！',
+    desc: '',
   },
   {
     id: 'high',
@@ -613,16 +648,17 @@ const ENCOUNTER_TIERS = [
     badge: '极高风险 · 战神大奖',
     tierClass: 'tier-prismatic',
     color: '#f472b6',
-    hpMult: 1.72,
-    dmgMult: 1.42,
-    cmdLossMult: 1.35,
-    bonusGold: 20,
+    hpMult: 1.65,
+    dmgMult: 1.38,
+    cmdLossMult: 1.3,
+    bonusGold: 16,
     rewardBase: 0,
     rewardAdv: 1,
     rewardUnitCost: 4,
-    desc: '敌舰强度 ×1.72！战败将承受高额扣血；若成功击溃直接爆出 +20 星币 + 1 件战神进阶装 + 1 架高费/传奇战机！',
+    desc: '',
   },
 ];
+ENCOUNTER_TIERS.forEach((t) => { t.desc = buildEncounterTierDesc(t); });
 
 // Supply Bundle Generator (战机与装备打包补给阶段 · 三选一)
 function generateSupplyBundles(plane, isPreBoss) {
@@ -1070,28 +1106,272 @@ const ACHIEVEMENTS_DEF = [
 ];
 
 // ==================== LIVE BALANCE CONFIG LOADER (config/balance_config.json) ====================
+const PLANE_RANK_WEIGHTS = {
+  1: { hp: 0.18, dmg: 0.2, rate: 0.2 },
+  2: { hp: 0.58, dmg: 0.55, rate: 0.55 },
+  3: { hp: 1.0, dmg: 1.0, rate: 1.0 },
+};
+
 const ECON = {
-  startGold: 10,
+  startLevel: 3,
+  startGold: 12,
   baseMaxInterest: 5,
   rerollCost: 2,
   buyXpCost: 4,
   buyXpAmount: 4,
   passiveXpPerRound: 2,
   startCommanderHp: 100,
-  maxStreakBonusGold: 4,
+  maxStreakBonusGold: 3,
+  streakBonusTable: [0, 0, 1, 1, 2, 3],
   winBaseBonusGold: 1,
-  starMultipliers: { '1': 1.0, '2': 1.78, '3': 3.1 },
+  poolCopiesByCost: { '1': 22, '2': 18, '3': 15, '4': 12, '5': 9 },
+  starMultipliers: { '1': 1.0, '2': 1.8, '3': 3.25 },
   empowerAtkBonus: 0.25,
   empowerFrontRateBonus: 0.15,
-  overdriveDurationSec: 6.0,
-  overdriveRateMult: 1.72,
-  overdriveDmgMult: 1.45,
-  bombBaseDmgMult: 2.6,
-  baseSquadShield: 220,
-  defeatCmdLossBase: { normal: 12, encounter: 20, boss: 28 },
-  rankJumpHpThreshold: 90,
-  rankJumpMaxRankIdx: 18,
+  backlineDpsRatio: 0.85,
+  extraShotDmgScale: 0.22,
+  gravMaxRampPct: 1.5,
+  gravSpeedToAtkRatio: 0.5,
+  overdriveDurationSec: 6.5,
+  overdriveRateMult: 1.55,
+  overdriveDmgMult: 1.42,
+  bombBaseDmgMult: 3.4,
+  baseSquadShield: 240,
+  defeatCmdLossBase: { normal: 14, encounter: 20, boss: 26 },
+  rankPromoThresholds: { highHp: 70, midHp: 40, highJumpMaxRankIdx: 15, midJumpMaxRankIdx: 18 },
 };
+
+function getEffectiveRankMults(rank, plane) {
+  const r = rank || RANKS[0];
+  const w = PLANE_RANK_WEIGHTS[plane] || PLANE_RANK_WEIGHTS[3];
+  return {
+    hpMult: Number((1 + ((r.hpMult || 1) - 1) * w.hp).toFixed(3)),
+    dmgMult: Number((1 + ((r.dmgMult || 1) - 1) * w.dmg).toFixed(3)),
+    rateMult: Number((1 + ((r.rateMult || 1) - 1) * w.rate).toFixed(3)),
+  };
+}
+
+function getStageTotalHp(stage, rank, encounterTier = null) {
+  if (!stage || stage.type === 'supply') {
+    return 0;
+  }
+  const planeDiff = PLANE_DIFF[stage.plane] || PLANE_DIFF[1];
+  const effRank = getEffectiveRankMults(rank, stage.plane);
+  const encMult = encounterTier ? encounterTier.hpMult : 1.0;
+  const scale = planeDiff.hpMult * effRank.hpMult * encMult;
+  let total = 0;
+  for (const grp of (stage.enemies || [])) {
+    total += Math.round(grp.hp * scale) * grp.count;
+  }
+  if (stage.boss) {
+    total += Math.round(stage.boss.hp * scale);
+  }
+  return total;
+}
+
+function getStageRequiredDps(stage, rank, encounterTier = null) {
+  if (!stage || stage.type === 'supply') {
+    return 0;
+  }
+  const totalHp = getStageTotalHp(stage, rank, encounterTier);
+  // Account for spawn queue fly-in & combat maneuver window so readiness gauge matches real clear rate!
+  const effectiveDuration = Math.max(1, (stage.duration || 20) * 0.86);
+  return Math.max(1, Math.round(totalHp / effectiveDuration));
+}
+
+function getStageMaxBulletDmg(stage, rank, encounterTier = null) {
+  if (!stage || stage.type === 'supply') {
+    return 0;
+  }
+  const planeDiff = PLANE_DIFF[stage.plane] || PLANE_DIFF[1];
+  const effRank = getEffectiveRankMults(rank, stage.plane);
+  const encMult = encounterTier ? encounterTier.dmgMult : 1.0;
+  const scale = planeDiff.dmgMult * effRank.dmgMult * encMult;
+  let maxBaseDmg = 0;
+  for (const grp of (stage.enemies || [])) {
+    if (grp.dmg > maxBaseDmg) {
+      maxBaseDmg = grp.dmg;
+    }
+  }
+  if (stage.boss && stage.boss.dmg > maxBaseDmg) {
+    maxBaseDmg = stage.boss.dmg;
+  }
+  return Math.max(1, Math.round(maxBaseDmg * scale));
+}
+
+function getStreakGold(streak) {
+  const abs = Math.abs(streak || 0);
+  const tbl = Array.isArray(ECON.streakBonusTable) ? ECON.streakBonusTable : [0, 0, 1, 1, 2, 3];
+  if (abs >= tbl.length) {
+    return tbl[tbl.length - 1];
+  }
+  return tbl[abs] || 0;
+}
+
+function getUnitSellRefund(def, stars) {
+  if (!def) {
+    return 1;
+  }
+  if (stars === 1) {
+    return def.cost;
+  }
+  if (def.cost === 1) {
+    return stars === 3 ? 9 : 3;
+  }
+  if (stars === 2) {
+    return Math.max(2, def.cost * 3 - 1);
+  }
+  return Math.max(5, def.cost * 9 - 2);
+}
+
+function formatCompactNum(n) {
+  const v = Math.round(n || 0);
+  if (v >= 1000000) {
+    return `${(v / 1000000).toFixed(2)}M`;
+  }
+  if (v >= 10000) {
+    return `${(v / 1000).toFixed(1)}k`;
+  }
+  return String(v);
+}
+
+// Unified HSR 5-Bucket Multiplicative Combat Estimator (shared by Prep UI & Combat balance!)
+function estimateSquadCombatStats({ frontUnits = [], backUnits = [], syns = {}, globalBuffs = {}, env = null, gold = 0, isBoss = false }) {
+  const all = [
+    ...frontUnits.map((u) => ({ u, row: 'front' })),
+    ...backUnits.map((u) => ({ u, row: 'back' })),
+  ];
+  const hasFeather = all.some((x) => x.u.defId === 'm08');
+  const featherMult = hasFeather ? 1.25 : 1.0;
+  const odSynLv = syns.overdrive ? syns.overdrive.level : 0;
+  const marsLv = syns.mars ? syns.mars.level : 0;
+  const odUptime = Math.min(0.65, 0.22 + odSynLv * 0.14 + (marsLv >= 3 ? 0.12 : 0));
+
+  let totalDps = 0;
+  let totalShield = ECON.baseSquadShield;
+
+  for (const { u, row } of all) {
+    const def = UNIT_MAP[u.defId];
+    if (!def) {
+      continue;
+    }
+    const sm = Number(ECON.starMultipliers[String(u.stars)] || 1.0);
+    const emp = def.prefRow === row;
+
+    // Bucket 1: Base * Star
+    const baseAtk = def.atk * sm;
+    // Bucket 2: ATK%
+    let atkPct = emp ? (row === 'front' ? ECON.empowerAtkBonus + (globalBuffs.frontAmp || 0) : ECON.empowerAtkBonus) : 0;
+    // Bucket 3: DMG%
+    let dmgPct = globalBuffs.dmg || 0;
+    // Bucket 4: Speed & Shots
+    let ratePct = (emp && row === 'front' ? ECON.empowerFrontRateBonus : 0) + (globalBuffs.rate || 0);
+    let extraShot = 0;
+    // Bucket 5: Crit & Special
+    let critRate = 0.08 + (globalBuffs.critRate || 0);
+    let critDmg = 1.55 + (globalBuffs.critDmg || 0);
+    let hpFlat = 0;
+    let odDmg = def.id === 'p07' ? 0.35 : 0;
+    let hasGrav = false;
+    let chainBonus = 0;
+
+    for (const itId of (u.items || [])) {
+      const it = ALL_ITEMS[itId];
+      if (!it || !it.stats) {
+        continue;
+      }
+      const st = it.stats;
+      if (st.atkPct) { atkPct += st.atkPct; }
+      if (st.ratePct) { ratePct += st.ratePct; }
+      if (st.hpFlat) { hpFlat += st.hpFlat; }
+      if (st.critRate) { critRate += st.critRate; }
+      if (st.critDmg) { critDmg += st.critDmg; }
+      if (st.extraShot) { extraShot += st.extraShot; }
+      if (st.odDmg) { odDmg += st.odDmg; }
+      if (st.rampRate) { hasGrav = true; }
+      if (st.chainVolt) { chainBonus += 0.18; }
+    }
+    if (hasGrav) {
+      ratePct += 0.65;
+      atkPct += 0.65 * ECON.gravSpeedToAtkRatio;
+    }
+    if (def.id === 'p14') {
+      chainBonus += isBoss ? 0.14 : 0.38;
+    }
+    if (def.id === 'p12') {
+      chainBonus += 0.32;
+    }
+
+    if (syns.federation) {
+      ratePct += syns.federation.fireRate || 0;
+      extraShot += syns.federation.extraShot || 0;
+      dmgPct += syns.federation.dmg || 0;
+    }
+    if (syns.alien) {
+      critRate += syns.alien.critRate || 0;
+      critDmg += syns.alien.critDmg || 0;
+    }
+    if (syns.barrage) {
+      extraShot += syns.barrage.bonusProjectiles || 0;
+      atkPct += syns.barrage.atkPct || 0;
+    }
+    if (syns.mars) {
+      dmgPct += syns.mars.allDmg || 0;
+      odDmg += syns.mars.overdriveBonus || 0;
+    }
+    if (syns.laser && syns.laser.dmg) {
+      dmgPct += syns.laser.dmg;
+    }
+    if (syns.frost && syns.frost.dmg) {
+      dmgPct += syns.frost.dmg;
+    }
+    if (syns.night) {
+      if (syns.night.dmg) { dmgPct += syns.night.dmg; }
+      if (row === 'back') { ratePct += syns.night.supportSpeed || 0; }
+    }
+    if (syns.wealth && syns.wealth.goldToDmg) {
+      dmgPct += Math.min(syns.wealth.goldDmgCap || 0.95, gold * syns.wealth.goldToDmg);
+    }
+    if (syns.overdrive) {
+      odDmg += syns.overdrive.odDmg || 0;
+    }
+    if (row === 'back' && globalBuffs.backAmp) {
+      dmgPct += globalBuffs.backAmp;
+      ratePct += globalBuffs.backAmp * 0.45;
+    }
+
+    const phoenixMult = syns.phoenix
+      ? (syns.phoenix.level >= 2 ? 1.50 : 1.22)
+      : ((def.id === 'p11' || def.id === 'm06') ? 1.12 : 1.0);
+    const vulnMult = (syns.alien && syns.alien.level >= 2 ? (1 + (syns.alien.vuln || 0.18)) : 1.0)
+      * (isBoss && syns.laser && syns.laser.bossDmg ? (1 + syns.laser.bossDmg) : 1.0);
+
+    critRate = Math.min(0.95, critRate);
+    const critMult = 1 + critRate * (critDmg - 1);
+    const shotScale = 1 + extraShot * ECON.extraShotDmgScale;
+    const odShotScale = 1 + (extraShot + 1) * ECON.extraShotDmgScale;
+    const rowMult = row === 'back' ? ECON.backlineDpsRatio : 1.0;
+    const odBurstMult = (ECON.overdriveDmgMult + odDmg) * ECON.overdriveRateMult * (odShotScale / shotScale);
+    const odAvgMult = (1 - odUptime) + odUptime * odBurstMult;
+
+    const unitDps = baseAtk * (1 + atkPct) * (1 + dmgPct) * def.rate * (1 + ratePct) * featherMult
+      * shotScale * critMult * vulnMult * phoenixMult * (1 + chainBonus) * rowMult * odAvgMult * 0.80;
+
+    totalDps += unitDps;
+    totalShield += Math.round(def.hp * sm + hpFlat);
+  }
+
+  const shieldMult = 1
+    + (syns.frost ? syns.frost.shieldBonus || 0 : 0)
+    + (syns.mars ? syns.mars.hpPct || 0 : 0)
+    + (globalBuffs.shield || 0)
+    + (env && env.effect && env.effect.shieldMult ? env.effect.shieldMult - 1 : 0);
+
+  return {
+    totalDps: Math.round(totalDps),
+    maxShield: Math.round(totalShield * shieldMult),
+  };
+}
 
 (function applyBalanceConfig() {
   const cfg = typeof BALANCE_CONFIG === 'object' && BALANCE_CONFIG ? BALANCE_CONFIG : null;
@@ -1106,21 +1386,34 @@ const ECON = {
     if (cfg.economy.defeatCmdLossBase) {
       ECON.defeatCmdLossBase = { ...ECON.defeatCmdLossBase, ...cfg.economy.defeatCmdLossBase };
     }
+    if (cfg.economy.poolCopiesByCost) {
+      ECON.poolCopiesByCost = { ...ECON.poolCopiesByCost, ...cfg.economy.poolCopiesByCost };
+    }
+    if (cfg.economy.rankPromoThresholds) {
+      ECON.rankPromoThresholds = { ...ECON.rankPromoThresholds, ...cfg.economy.rankPromoThresholds };
+    }
   }
   if (cfg.rankScaling) {
+    if (cfg.rankScaling.planeRankWeights) {
+      for (const pk of ['1', '2', '3']) {
+        if (cfg.rankScaling.planeRankWeights[pk]) {
+          PLANE_RANK_WEIGHTS[Number(pk)] = { ...PLANE_RANK_WEIGHTS[Number(pk)], ...cfg.rankScaling.planeRankWeights[pk] };
+        }
+      }
+    }
     const a17 = cfg.rankScaling.a1ToA7 || {};
     const a8 = cfg.rankScaling.a8Creator || {};
     for (const r of RANKS) {
       if (r.idx <= 21) {
         const k = r.idx - 1;
-        r.hpMult = Number((1 + k * (a17.hpStepPerSubRank ?? 0.14)).toFixed(2));
-        r.dmgMult = Number((1 + k * (a17.dmgStepPerSubRank ?? 0.085)).toFixed(2));
-        r.rateMult = Number((1 + k * (a17.rateStepPerSubRank ?? 0.014)).toFixed(2));
+        r.hpMult = Number((1 + k * (a17.hpStepPerSubRank ?? 0.11)).toFixed(2));
+        r.dmgMult = Number((1 + k * (a17.dmgStepPerSubRank ?? 0.06)).toFixed(2));
+        r.rateMult = Number((1 + k * (a17.rateStepPerSubRank ?? 0.011)).toFixed(2));
       } else {
         const sub = r.idx - 22;
-        r.hpMult = Number(((a8.baseHpMult ?? 4.0) + sub * (a8.hpStepPerTier ?? 0.30)).toFixed(2));
-        r.dmgMult = Number(((a8.baseDmgMult ?? 2.85) + sub * (a8.dmgStepPerTier ?? 0.14)).toFixed(2));
-        r.rateMult = Number(((a8.baseRateMult ?? 1.30) + sub * (a8.rateStepPerTier ?? 0.015)).toFixed(2));
+        r.hpMult = Number(((a8.baseHpMult ?? 3.45) + sub * (a8.hpStepPerTier ?? 0.16)).toFixed(2));
+        r.dmgMult = Number(((a8.baseDmgMult ?? 2.3) + sub * (a8.dmgStepPerTier ?? 0.095)).toFixed(2));
+        r.rateMult = Number(((a8.baseRateMult ?? 1.24) + sub * (a8.rateStepPerTier ?? 0.012)).toFixed(2));
       }
     }
   }
@@ -1191,6 +1484,7 @@ const ECON = {
         Object.assign(target, tCfg);
       }
     }
+    ENCOUNTER_TIERS.forEach((t) => { t.desc = buildEncounterTierDesc(t); });
   }
   if (Array.isArray(cfg.stages)) {
     const stMap = Object.fromEntries(STAGES.map((s) => [s.id, s]));

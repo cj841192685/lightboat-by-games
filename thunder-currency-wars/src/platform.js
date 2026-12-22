@@ -1,6 +1,7 @@
 // ==================== QINGZHOU PLATFORM BRIDGE & CLOUD SAVE ====================
 
 const LOCAL_SAVE_KEY = 'thunder_currency_wars_save_v1';
+const LOCAL_RUN_SAVE_KEY = 'thunder_cw_run_v1';
 
 class PlatformBridge {
   constructor() {
@@ -9,6 +10,10 @@ class PlatformBridge {
     this.cloudReady = false;
     this.profile = this.defaultProfile();
     this.onAchievementToast = null;
+    this.saveProgressTimer = null;
+    this.runSaveTimer = null;
+    this.pendingRunPayload = null;
+    this.cachedRunCheckpoint = null;
 
     window.addEventListener('message', (ev) => {
       const msg = ev.data;
@@ -31,6 +36,7 @@ class PlatformBridge {
       totalRuns: 0,
       totalClears: 0,
       bestHp: 0,
+      tutorialDone: false,
       unlockedAchievements: [],
       history: [],
     };
@@ -75,12 +81,77 @@ class PlatformBridge {
     });
   }
 
+  normalizeCloudLoadResp(res) {
+    if (!res || typeof res !== 'object') {
+      return { ok: false, exists: false, data: null };
+    }
+    if ('ok' in res || 'exists' in res) {
+      const exists = Boolean(res.exists !== undefined ? res.exists : (res.data != null));
+      return {
+        ok: res.ok !== false,
+        exists,
+        data: res.data ?? null,
+      };
+    }
+    return { ok: true, exists: true, data: res };
+  }
+
+  async cloudSaveSlot(slot, data, summary = '') {
+    const sdk = typeof window !== 'undefined' ? window.qzCloudSave : null;
+    if (sdk && typeof sdk === 'object') {
+      try {
+        if (typeof sdk.saveProgress === 'function') {
+          const r = await sdk.saveProgress({ slot, data, summary });
+          if (!r || r.ok !== false) {
+            return r || { ok: true };
+          }
+        } else if (typeof sdk.save === 'function') {
+          const r = sdk.save.length >= 2
+            ? await sdk.save(data, { slot, summary })
+            : await sdk.save({ slot, data, summary });
+          if (!r || r.ok !== false) {
+            return r || { ok: true };
+          }
+        }
+      } catch (_) {}
+    }
+    return this.postRequest({
+      type: 'QINGZHOU_SAVE_PROGRESS',
+      slot,
+      data,
+      summary,
+    }, 2500);
+  }
+
+  async cloudLoadSlot(slot, timeoutMs = 1800) {
+    const sdk = typeof window !== 'undefined' ? window.qzCloudSave : null;
+    if (sdk && typeof sdk === 'object') {
+      try {
+        if (typeof sdk.loadProgress === 'function') {
+          const r = await sdk.loadProgress({ slot });
+          const norm = this.normalizeCloudLoadResp(r);
+          if (norm.ok) {
+            return norm;
+          }
+        } else if (typeof sdk.load === 'function') {
+          const r = await sdk.load(slot);
+          const norm = this.normalizeCloudLoadResp(r);
+          if (norm.ok) {
+            return norm;
+          }
+        }
+      } catch (_) {}
+    }
+    const resp = await this.postRequest({
+      type: 'QINGZHOU_LOAD_PROGRESS',
+      slot,
+    }, timeoutMs);
+    return this.normalizeCloudLoadResp(resp);
+  }
+
   async initCloud() {
     this.loadLocal();
-    const res = await this.postRequest({
-      type: 'QINGZHOU_LOAD_PROGRESS',
-      slot: 'default',
-    }, 1800);
+    const res = await this.cloudLoadSlot('default', 1800);
     if (res && res.ok && res.exists && res.data && typeof res.data === 'object') {
       const cloud = res.data;
       // Merge conservatively: keep higher rank (if same rank, keep earlier timestamp!)
@@ -105,6 +176,7 @@ class PlatformBridge {
         totalRuns: Math.max(local.totalRuns || 0, cloud.totalRuns || 0),
         totalClears: Math.max(local.totalClears || 0, cloud.totalClears || 0),
         bestHp: Math.max(local.bestHp || 0, cloud.bestHp || 0),
+        tutorialDone: Boolean(local.tutorialDone || cloud.tutorialDone),
         unlockedAchievements: mergedAch,
       };
       this.saveLocal();
@@ -113,18 +185,154 @@ class PlatformBridge {
     return this.profile;
   }
 
+  scheduleSaveProgress(delayMs = 450) {
+    if (this.saveProgressTimer) {
+      clearTimeout(this.saveProgressTimer);
+    }
+    this.saveProgressTimer = setTimeout(() => {
+      this.saveProgressTimer = null;
+      this.saveProgress();
+    }, delayMs);
+  }
+
   async saveProgress() {
+    if (this.saveProgressTimer) {
+      clearTimeout(this.saveProgressTimer);
+      this.saveProgressTimer = null;
+    }
     this.saveLocal();
     const rank = getRankByIdx(this.profile.maxRankIdx);
     const summary = `${rank.title} · 通关 ${this.profile.totalClears} 次`;
     try {
-      await this.postRequest({
-        type: 'QINGZHOU_SAVE_PROGRESS',
-        slot: 'default',
-        data: this.profile,
-        summary,
-      }, 2500);
+      await this.cloudSaveSlot('default', this.profile, summary);
     } catch (_) {}
+  }
+
+  // ==================== MID-RUN CHECKPOINT SAVE (LOCAL + CLOUD 'run' SLOT) ====================
+
+  isValidRunSnapshot(snap) {
+    if (!snap || typeof snap !== 'object' || snap.cleared || snap.active === false) {
+      return false;
+    }
+    if (typeof snap.stageIdx !== 'number' || snap.stageIdx < 0 || snap.stageIdx >= STAGES.length) {
+      return false;
+    }
+    if (typeof snap.cmdHp !== 'number' || snap.cmdHp <= 0) {
+      return false;
+    }
+    if (!Array.isArray(snap.front) || !Array.isArray(snap.back) || !Array.isArray(snap.bench)) {
+      return false;
+    }
+    return true;
+  }
+
+  loadLocalRunCheckpoint() {
+    try {
+      const raw = localStorage.getItem(LOCAL_RUN_SAVE_KEY);
+      if (!raw) {
+        return null;
+      }
+      const parsed = JSON.parse(raw);
+      if (this.isValidRunSnapshot(parsed)) {
+        this.cachedRunCheckpoint = parsed;
+        return parsed;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  saveRunCheckpoint(snapshot, options = {}) {
+    if (!this.isValidRunSnapshot(snapshot)) {
+      return;
+    }
+    const immediate = Boolean(options && options.immediate);
+    const stamped = {
+      ...snapshot,
+      active: true,
+      cleared: false,
+      version: 1,
+      savedAt: snapshot.savedAt || Date.now(),
+    };
+    this.cachedRunCheckpoint = stamped;
+    try {
+      localStorage.setItem(LOCAL_RUN_SAVE_KEY, JSON.stringify(stamped));
+    } catch (_) {}
+
+    const stage = STAGES[stamped.stageIdx] || STAGES[0];
+    const summary = `${stage.id} · ❤️${stamped.cmdHp} · Lv.${stamped.level || 3}`;
+    this.pendingRunPayload = { data: stamped, summary };
+
+    const flushCloud = () => {
+      if (this.runSaveTimer) {
+        clearTimeout(this.runSaveTimer);
+        this.runSaveTimer = null;
+      }
+      const pending = this.pendingRunPayload;
+      this.pendingRunPayload = null;
+      if (!pending) {
+        return;
+      }
+      this.cloudSaveSlot('run', pending.data, pending.summary).catch(() => {});
+    };
+
+    if (immediate) {
+      flushCloud();
+    } else {
+      if (this.runSaveTimer) {
+        clearTimeout(this.runSaveTimer);
+      }
+      this.runSaveTimer = setTimeout(flushCloud, 900);
+    }
+  }
+
+  async loadRunCheckpoint() {
+    const localSnap = this.loadLocalRunCheckpoint();
+    let localTs = localSnap ? (Number(localSnap.savedAt) || 0) : 0;
+
+    try {
+      const res = await this.cloudLoadSlot('run', 1800);
+      if (res && res.ok && res.exists && res.data && typeof res.data === 'object') {
+        const cloud = res.data;
+        const cloudTs = Number(cloud.savedAt || cloud.updatedAt) || 0;
+        if (cloud.cleared || cloud.active === false) {
+          if (cloudTs >= localTs) {
+            this.cachedRunCheckpoint = null;
+            try { localStorage.removeItem(LOCAL_RUN_SAVE_KEY); } catch (_) {}
+            return null;
+          }
+        } else if (this.isValidRunSnapshot(cloud)) {
+          if (!localSnap || cloudTs >= localTs) {
+            this.cachedRunCheckpoint = cloud;
+            try { localStorage.setItem(LOCAL_RUN_SAVE_KEY, JSON.stringify(cloud)); } catch (_) {}
+            return cloud;
+          }
+        }
+      }
+    } catch (_) {}
+
+    this.cachedRunCheckpoint = localSnap;
+    return localSnap;
+  }
+
+  clearRunCheckpoint() {
+    if (this.runSaveTimer) {
+      clearTimeout(this.runSaveTimer);
+      this.runSaveTimer = null;
+    }
+    this.pendingRunPayload = null;
+    this.cachedRunCheckpoint = null;
+    try {
+      localStorage.removeItem(LOCAL_RUN_SAVE_KEY);
+    } catch (_) {}
+
+    const sdk = typeof window !== 'undefined' ? window.qzCloudSave : null;
+    if (sdk && typeof sdk.clear === 'function') {
+      try {
+        Promise.resolve(sdk.clear('run')).catch(() => {});
+        return;
+      } catch (_) {}
+    }
+    this.cloudSaveSlot('run', { active: false, cleared: true, updatedAt: Date.now() }, '无进行中对局').catch(() => {});
   }
 
   submitRankScore(extraNote = '') {
@@ -156,6 +364,7 @@ class PlatformBridge {
     }
     if (newly.length > 0) {
       this.saveLocal();
+      this.scheduleSaveProgress(450);
       try {
         if (newly.length === 1) {
           window.parent.postMessage({ type: 'QINGZHOU_UNLOCK_ACHIEVEMENT', key: newly[0] }, '*');

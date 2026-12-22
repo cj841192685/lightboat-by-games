@@ -1,7 +1,8 @@
 import json
+import os
 import re
 
-ROOT = "/Users/chenjian/work/lightboat-my-games/thunder-currency-wars"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 html = open(f"{ROOT}/game.html", encoding="utf-8").read()
 assets = json.load(open(f"{ROOT}/scripts/assets_bundle.json", encoding="utf-8"))
 
