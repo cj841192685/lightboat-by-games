@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>雷霆防线：星海守望 — 雷霆战机 × 策略塔防</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2311131c'/%3E%3Cpolygon points='32,8 50,48 32,40 14,48' fill='%23ffe08a' stroke='%23b7a7ff' stroke-width='3'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ==================== 1. COMMAND HUB / LIVING DIORAMA START SCREEN ==================== -->
+    <section id="screen-home" class="screen screen-home active">
+      <!-- Full-bleed Living Space Battle Diorama Canvas -->
+      <canvas id="home-showcase-canvas" class="home-showcase-canvas"></canvas>
+
+      <!-- Slim Floating Top Status Pill Bar (Unified Glassmorphic HUD Strip) -->
+      <header class="hub-topbar">
+        <div class="hub-pills-left">
+          <div class="commander-unified-pill">
+            <span id="home-rank-tag" class="rank-badge">星海新锐</span>
+            <span class="stat-item">战役 <strong id="home-campaign-progress" class="gold">0 / 100 关</strong></span>
+            <span class="stat-sep"></span>
+            <span class="stat-item gold">★ <strong id="home-campaign-stars">0/300</strong></span>
+            <span class="stat-sep"></span>
+            <span class="stat-item">✈ <strong id="home-unlock-count">9/22</strong></span>
+            <span class="stat-sep"></span>
+            <span class="stat-item">♾ <strong id="home-endless-best">0波</strong></span>
+            <span class="stat-sep hide-compact"></span>
+            <span class="stat-item muted-stat hide-compact">击毁 <strong id="home-total-kills">0</strong></span>
+          </div>
+          <span id="cloud-status-pill" class="cloud-pill">☁ 本地存档</span>
+        </div>
+
+        <div class="hub-pills-right">
+          <button id="btn-home-mute" class="top-pill-btn" title="音效开关 (M)">🔊 音效开</button>
+          <button id="btn-home-guide-icon" class="top-circle-btn" title="操作指南与 HCI 交互架构">i</button>
+        </div>
+      </header>
+
+      <!-- Centered Floating Hero Title Emblem (Luxury Sci-Fi Flagship Typography) -->
+      <div class="hero-emblem" aria-label="雷霆防线：星海守望">
+        <div class="hero-crest" aria-hidden="true">
+          <svg viewBox="0 0 48 28" width="44" height="26" fill="none">
+            <path d="M24 2L29 14L24 26L19 14L24 2Z" fill="url(#crestGold)" stroke="#fff3c4" stroke-width="1"/>
+            <path d="M17 12L3 7L12 16L6 21L18 17" stroke="#ffe08a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+            <path d="M31 12L45 7L36 16L42 21L30 17" stroke="#ffe08a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+            <defs>
+              <linearGradient id="crestGold" x1="24" y1="2" x2="24" y2="26" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#ffffff"/>
+                <stop offset="0.5" stop-color="#ffe08a"/>
+                <stop offset="1" stop-color="#d69c2f"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="hero-en">THUNDER DEFENSE</div>
+        <h1 class="hero-cn">雷霆防线</h1>
+        <div class="hero-subline">
+          <span class="line-seg"></span>
+          <span>星海守望 · 极速防线</span>
+          <span class="line-seg"></span>
+        </div>
+        <div class="hero-tag-pill">
+          <span>原版雷霆弹幕塔防</span>
+          <i class="tag-dot"></i>
+          <span>100 关战役</span>
+          <i class="tag-dot"></i>
+          <span>每日全服挑战</span>
+          <i class="tag-dot"></i>
+          <span>无限无尽防线</span>
+        </div>
+      </div>
+
+      <!-- Anchored Bottom Two-Tier Command Dock -->
+      <footer class="hub-bottom-dock">
+        <!-- Tier 1: 4 Sleek Mode Action Cards (Crisp inline SVG icons, zero text truncation) -->
+        <div class="dock-primary-row">
+          <button id="btn-campaign-continue" class="dock-mode-card card-gold">
+            <div class="dock-icon-box">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 21 12 17 5 21 12 2"/></svg>
+            </div>
+            <div class="dock-card-text">
+              <strong id="home-camp-title">出击第 1 关</strong>
+              <span id="home-camp-sub">星域Ⅰ · 地球外环</span>
+            </div>
+            <span class="dock-arrow">→</span>
+          </button>
+
+          <button id="btn-daily-play" class="dock-mode-card card-crimson">
+            <div class="dock-icon-box">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4 4 6 4 10a4 4 0 1 1-8 0c0-2 1-4 2-6 0 2 1 3 2 3 0-3 0-5 0-7z"/></svg>
+            </div>
+            <div class="dock-card-text">
+              <strong>每日挑战 <em id="home-daily-date" class="dock-date"></em></strong>
+              <span id="home-daily-sub">全服同图 · 00:00:00</span>
+            </div>
+            <span class="dock-arrow">→</span>
+          </button>
+
+          <button id="btn-endless-primary" class="dock-mode-card card-purple">
+            <div class="dock-icon-box">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>
+            </div>
+            <div class="dock-card-text">
+              <strong id="home-endless-title">无尽防线</strong>
+              <span id="home-endless-sub">最高 0 波 · 无限首领</span>
+            </div>
+            <span class="dock-arrow">→</span>
+          </button>
+
+          <button id="btn-campaign-select" class="dock-mode-card card-teal">
+            <div class="dock-icon-box">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            </div>
+            <div class="dock-card-text">
+              <strong>百关选关</strong>
+              <span id="home-select-sub">10星域 · ★ 0/300</span>
+            </div>
+            <span class="dock-arrow">→</span>
+          </button>
+        </div>
+
+        <!-- Tier 2: Compact Centered Utility Bar (Inline pill badges — zero vertical collision!) -->
+        <div class="dock-secondary-row">
+          <button id="btn-home-tech" class="dock-util-btn util-gold-soft">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span>星海科技</span>
+            <span id="home-tech-badge" class="util-inline-badge gold-badge">0/6</span>
+          </button>
+          <button id="btn-home-codex-units" class="dock-util-btn util-purple">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z"/></svg>
+            <span>战机图鉴</span>
+            <span id="home-codex-badge" class="util-inline-badge">9/22</span>
+          </button>
+          <button id="btn-home-codex-enemies" class="dock-util-btn util-teal">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+            <span>敌情档案</span>
+          </button>
+          <button id="btn-home-endless-new" class="dock-util-btn util-gold hidden">
+            <span>重开无尽</span>
+          </button>
+          <button id="btn-home-achievements" class="dock-util-btn util-amber">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="5"/><path d="M8.5 13L7 22l5-3 5 3-1.5-9"/></svg>
+            <span>成就殿堂</span>
+            <span id="home-ach-badge" class="util-inline-badge gold-badge">0/16</span>
+          </button>
+          <button id="btn-home-leaderboards" class="dock-util-btn util-indigo">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4a2 2 0 0 1 0-4h2"/><path d="M18 9h2a2 2 0 0 0 0-4h-2"/><path d="M6 4h12v6a6 6 0 0 1-12 0V4Z"/><path d="M12 16v5"/><path d="M8 21h8"/></svg>
+            <span>全服排行榜</span>
+          </button>
+          <button id="btn-home-guide" class="dock-util-btn util-slate">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span>战术与论文</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== 2. REAL-TIME BATTLE SCREEN ==================== -->
+    <section id="screen-battle" class="screen screen-battle">
+      <!-- Top Unified HUD: Supply + 8 Tactical Cards + Threat Timeline -->
+      <header class="battle-hud-top">
+        <div class="energy-gauge" title="当前星能晶体余额">
+          <img src="./assets/ui/crystal.png" alt="星能" class="energy-icon" />
+          <div class="energy-val-wrap">
+            <span class="energy-lbl">星能</span>
+            <strong id="hud-energy" class="energy-num">150</strong>
+          </div>
+        </div>
+
+        <div id="hud-seed-dock" class="seed-dock"></div>
+
+        <div class="threat-hud">
+          <div class="threat-top-row">
+            <span id="hud-stage-label" class="threat-stage">第 1 关</span>
+            <strong id="hud-wave-label" class="threat-wave">波次 1/4</strong>
+          </div>
+          <div class="wave-bar-track">
+            <div id="hud-wave-fill" class="wave-bar-fill" style="width:15%"></div>
+            <div id="hud-wave-markers" class="wave-markers"></div>
+          </div>
+          <div class="threat-bottom-row">
+            <span class="mower-status">防线 <strong id="hud-mowers">5/5</strong></span>
+            <button id="btn-early-wave" class="btn-early hidden" title="提前召唤下一波获得+25星能">⚡ 提前迎敌 +25</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Responsive Canvas Stage -->
+      <div class="battle-stage-wrap">
+        <!-- Boss HP Bar (Only shown when Boss is present) -->
+        <div id="hud-boss-bar" class="boss-bar hidden">
+          <div class="boss-bar-meta">
+            <span id="boss-bar-name" class="boss-name">首领</span>
+            <span id="boss-bar-hp-text" class="boss-hp-num">0 / 0</span>
+          </div>
+          <div class="boss-track">
+            <div id="boss-bar-hp" class="boss-fill-hp"></div>
+            <div id="boss-bar-armor" class="boss-fill-armor"></div>
+            <div id="boss-bar-shield" class="boss-fill-shield"></div>
+          </div>
+        </div>
+
+        <canvas id="battle-canvas" width="1040" height="540"></canvas>
+
+        <!-- In-Situ Unit Overclock / Recycle Popover (Norman Direct Manipulation) -->
+        <div id="unit-popover" class="unit-popover hidden">
+          <div class="pop-head">
+            <strong id="pop-name">雷霆突击</strong>
+            <span id="pop-lv" class="pill gold">Lv.1</span>
+            <button id="pop-close" class="pop-x" title="关闭">✕</button>
+          </div>
+          <div id="pop-stats" class="pop-stats">HP 320/320 · 输出 25/s</div>
+          <div class="pop-actions">
+            <button id="pop-btn-oc" class="btn btn-gold btn-sm">⚡ 超频升阶</button>
+            <button id="pop-btn-recycle" class="btn btn-danger btn-sm">♻ 回收</button>
+          </div>
+          <div id="pop-tip" class="pop-tip">💡 双击机体或 Shift+点击 可一键快升</div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="stage-overlay hidden">
+          <div class="overlay-card">
+            <h3>⏸ 战斗已暂停</h3>
+            <p id="pause-stage-info" class="sub-muted">调整节奏，随时继续防线指挥</p>
+            <div class="overlay-actions">
+              <button id="btn-resume" class="btn btn-primary btn-lg">▶ 继续战斗</button>
+              <button id="btn-pause-restart" class="btn btn-outline">↻ 重新开始</button>
+              <button id="btn-pause-quit" class="btn btn-danger">🏠 返回大厅</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Ergonomic Action Rail (Fitts's Law Edge Cluster + Live Synergy Bar) -->
+      <footer class="battle-hud-bottom">
+        <div class="battle-bottom-left">
+          <button id="btn-overdrive" class="btn-overdrive" title="满100%按 Space 释放全军雷霆暴走（首领蓄力时释放可完美打断！）">
+            <div id="od-fill" class="od-fill" style="width:0%"></div>
+            <span id="od-label" class="od-label">⚡ 雷霆暴走 0% [Space]</span>
+          </button>
+          <div id="hud-synergies" class="hud-synergies"></div>
+        </div>
+
+        <div class="battle-tools-right">
+          <button id="btn-shovel" class="btn btn-tool" title="回收战机返还50%星能 (X)">🔧 回收</button>
+          <button id="btn-magnet" class="btn btn-tool active" title="自动磁吸拾取能量晶体">🧲 磁吸:开</button>
+          <button id="btn-speed" class="btn btn-tool" title="切换战斗倍速 (F)">⏩ 1×</button>
+          <button id="btn-pause" class="btn btn-tool" title="暂停游戏 (P)">⏸ 暂停</button>
+          <button id="btn-battle-mute" class="btn btn-tool" title="音效与BGM开关 (M)">🔊</button>
+          <button id="btn-battle-exit" class="btn btn-tool btn-tool-danger" title="返回大厅">🏠 撤退</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== MODALS & TOASTS ==================== -->
+    <!-- Compact 100-Stage Picker Modal Popup (Zero sidebar list, small tactile stage chips!) -->
+    <div id="stages-modal" class="modal-backdrop hidden">
+      <div class="modal-panel modal-stages">
+        <header class="modal-header">
+          <div class="stages-modal-head-left">
+            <h3>星海百关战役</h3>
+            <span id="stages-progress-summary" class="pill gold">0/100 关 · ★ 0/300</span>
+          </div>
+          <div class="stages-modal-head-right">
+            <button id="btn-stages-jump-next" class="btn btn-gold btn-sm">直达最新关 →</button>
+            <button id="btn-stages-close" class="btn btn-icon">✕</button>
+          </div>
+        </header>
+        <div id="stages-quick-nav" class="stages-quick-nav"></div>
+        <div id="stages-compact-body" class="modal-body stages-compact-body"></div>
+      </div>
+    </div>
+
+    <!-- Compact Pre-Battle Deck Preparation Modal Popup -->
+    <div id="prep-modal" class="modal-backdrop hidden">
+      <div class="modal-panel modal-prep">
+        <header class="modal-header">
+          <div class="prep-modal-title-wrap">
+            <h3 id="prep-stage-title">战前编队</h3>
+            <span id="prep-stage-sub" class="sub-muted">选择最多 8 款战机/战神投入防线</span>
+          </div>
+          <div class="prep-head-actions">
+            <button id="btn-prep-recommend" class="btn btn-outline btn-sm">✨ 推荐编队</button>
+            <button id="btn-prep-launch" class="btn btn-gold btn-sm">🚀 立即出击</button>
+            <button id="btn-prep-close" class="btn btn-icon" title="关闭">✕</button>
+          </div>
+        </header>
+
+        <div class="prep-modal-body">
+          <!-- Compact Selected 8-slot Deck + Enemy Intel Bar -->
+          <div class="prep-top-bar">
+            <div class="prep-deck-box">
+              <div class="box-label">出战卡坞 (<span id="prep-deck-count">0</span>/8) <span id="prep-deck-lock-note" class="gold"></span></div>
+              <div id="prep-selected-slots" class="selected-slots"></div>
+            </div>
+            <div class="prep-threat-box">
+              <div class="box-label">本关敌情</div>
+              <div id="prep-enemy-chips" class="enemy-chips"></div>
+            </div>
+          </div>
+
+          <!-- Compact Roster Grid + Unit Inspector -->
+          <div class="prep-roster-area">
+            <div class="roster-left">
+              <div id="prep-cat-tabs" class="cat-tabs"></div>
+              <div id="prep-unit-grid" class="unit-pick-grid"></div>
+            </div>
+            <aside id="prep-inspector" class="unit-inspector"></aside>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Generic Modal Shell (Leaderboards / Codex / Achievements / Guide) -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-panel">
+        <header class="modal-header">
+          <h3 id="modal-title">标题</h3>
+          <button id="modal-close" class="btn btn-icon">✕</button>
+        </header>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Endless Wave 5n 3-Choose-1 Rogue Perk Modal -->
+    <div id="perk-modal" class="modal-backdrop hidden">
+      <div class="modal-panel modal-perk">
+        <header class="modal-header">
+          <h3 id="perk-modal-title">✨ 星海战术补给 · 三选一永久强化</h3>
+        </header>
+        <p class="perk-sub">恭喜击溃首领波次！进度已自动云端存档，选择 1 项永久强化继续冲刺无尽榜：</p>
+        <div id="perk-cards" class="perk-grid"></div>
+      </div>
+    </div>
+
+    <!-- Battle Result Modal -->
+    <div id="result-modal" class="modal-backdrop hidden">
+      <div class="modal-panel modal-result">
+        <div id="result-badge" class="result-badge">VICTORY</div>
+        <h2 id="result-title">防线凯旋！</h2>
+        <div id="result-stars" class="result-stars"></div>
+        <div id="result-metrics" class="result-metrics"></div>
+        <div id="result-extra" class="result-extra"></div>
+        <div id="result-actions" class="result-actions"></div>
+      </div>
+    </div>
+
+    <!-- Toast & Achievement Stack -->
+    <div id="toast-stack" class="toast-stack"></div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
