@@ -1257,6 +1257,13 @@ html, body {
   border-color: var(--gold);
   animation: pulseGold 1.2s infinite;
 }
+.btn-overdrive.active-fury {
+  border-color: #ffe08a;
+  box-shadow: 0 0 22px rgba(255, 200, 72, 0.72), inset 0 0 12px rgba(255, 224, 138, 0.35);
+}
+.btn-overdrive.active-fury .od-fill {
+  background: linear-gradient(90deg, #ff5c7a 0%, #fb923c 45%, #ffe08a 100%);
+}
 .od-fill {
   position: absolute;
   left: 0; top: 0; bottom: 0;

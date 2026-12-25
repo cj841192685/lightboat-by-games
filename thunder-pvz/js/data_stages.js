@@ -173,7 +173,8 @@ export function buildCampaignStage(stageNum) {
     const baseBudget = (5.0 + s * 0.38 + w * (1.75 + chIdx * 0.30)) * waveFactor * (isFlag ? 1.45 : 1.0);
     const spawns = [];
     let budget = baseBudget;
-    let t = w === 1 ? 9.5 : 2.2;
+    // Flag waves keep a clean 3.0s dramatic anticipation gap for the PvZ "Huge Wave" alert!
+    let t = w === 1 ? 9.5 : (isFlag ? 3.5 : 2.2);
     const laneOrder = shuffleRng(rng, [0, 1, 2, 3, 4]);
     let lanePtr = 0;
 
@@ -186,24 +187,24 @@ export function buildCampaignStage(stageNum) {
       enemySet.add('c01');
       enemySet.add('c02');
     } else {
-      // Mid-boss injection
+      // Mid-boss / Boss enter right behind the initial huge-wave swarm surge (at t = 4.9s, avoiding alert overlap!)
       if (isMidBossStage && isFinal) {
-        spawns.push({ type: chapter.midBoss, lane: 2, delay: t + 1.2 });
+        spawns.push({ type: chapter.midBoss, lane: 2, delay: 4.9 });
         enemySet.add(chapter.midBoss);
         if (s >= 55) {
           const secondElite = ['mb01', 'mb02', 'mb03', 'mb04', 'mb05', 'mb08', 'mb09', 'mb10'][(chIdx + 3) % 8];
-          spawns.push({ type: secondElite, lane: 1, delay: t + 5.5 });
+          spawns.push({ type: secondElite, lane: 1, delay: 8.8 });
           enemySet.add(secondElite);
         }
         budget *= 0.65;
       } else if (isBossStage && isFinal) {
-        spawns.push({ type: chapter.boss, lane: 2, delay: t + 1.5 });
+        spawns.push({ type: chapter.boss, lane: 2, delay: 4.9 });
         enemySet.add(chapter.boss);
         budget *= 0.52;
       } else if (s >= 26 && isFlag && !isFinal) {
         // High-chapter mid-wave elite vanguard
         const eliteId = chapter.midBoss;
-        spawns.push({ type: eliteId, lane: laneOrder[lanePtr++ % 5], delay: t + 2.5 });
+        spawns.push({ type: eliteId, lane: laneOrder[lanePtr++ % 5], delay: 5.2 });
         enemySet.add(eliteId);
         budget *= 0.72;
       }
@@ -231,18 +232,33 @@ export function buildCampaignStage(stageNum) {
         const gap = w === 1
           ? Math.max(2.6, 3.8 - chIdx * 0.08)
           : isFlag
-            ? Math.max(0.6, 1.85 - chIdx * 0.08 - rng() * 0.4)
+            ? Math.max(0.55, 1.55 - chIdx * 0.07 - rng() * 0.35)
             : Math.max(0.95, 2.8 - chIdx * 0.10 - rng() * 0.55);
         t += gap;
+      }
+
+      // PvZ Iconic "HUGE WAVE" Musou Horde Surge right after the 2.9s alert finishes (t = 3.0s..6.6s)!
+      if (isFlag) {
+        const swarmCnt = s === 1 ? 15 : Math.min(22, 14 + Math.floor(chIdx * 0.9));
+        const swarmLanes = shuffleRng(rng, [0, 1, 2, 3, 4]);
+        for (let k = 0; k < swarmCnt; k++) {
+          const lane = swarmLanes[(k + Math.floor(k / 5) * 2) % 5];
+          const sType = (chIdx >= 2 && k % 5 === 4) ? 'c02' : 'c01';
+          const delay = Number((3.0 + k * 0.17 + (k % 2) * 0.04).toFixed(2));
+          spawns.push({ type: sType, lane, delay, isSwarm: true });
+          enemySet.add(sType);
+        }
+        spawns.sort((a, b) => a.delay - b.delay);
       }
     }
 
     waves.push({
       waveNum: w,
       isFlag,
+      isFinal,
       isBossWave: isBossStage && isFinal,
       isMidBossWave: isMidBossStage && isFinal,
-      duration: Math.max(16, Math.round(t + (isBossStage && isFinal ? 18 : 9))),
+      duration: Math.max(18, Math.round(t + (isBossStage && isFinal ? 18 : 9))),
       spawns,
     });
   }
@@ -353,18 +369,18 @@ export function buildDailyChallenge(dateStr = getBeijingDateStr()) {
     const waveFactor = w === 1 ? 0.45 : w === 2 ? 0.72 : 1.0;
     let budget = (10.5 + w * 4.2) * waveFactor * (isFlag ? 1.42 : 1.0);
     const spawns = [];
-    let t = w === 1 ? 9.0 : 2.2;
+    let t = w === 1 ? 9.0 : (isFlag ? 3.5 : 2.2);
     const laneOrder = shuffleRng(rng, [0, 1, 2, 3, 4]);
     let lanePtr = 0;
 
     if (isMid) {
       const mLane = laneOrder[lanePtr++ % 5];
-      spawns.push({ type: dailyMidBoss, lane: mLane, delay: t + 1.5 });
+      spawns.push({ type: dailyMidBoss, lane: mLane, delay: 4.9 });
       enemySet.add(dailyMidBoss);
       budget *= 0.65;
     }
     if (isFinal) {
-      spawns.push({ type: dailyBoss, lane: 2, delay: t + 1.5 });
+      spawns.push({ type: dailyBoss, lane: 2, delay: 4.9 });
       enemySet.add(dailyBoss);
       budget *= 0.56;
     }
@@ -391,15 +407,28 @@ export function buildDailyChallenge(dateStr = getBeijingDateStr()) {
       spawns.push({ type, lane, delay: Number(t.toFixed(2)) });
       enemySet.add(type);
       budget -= THREAT_WEIGHT[type] || 2;
-      t += w === 1 ? (2.8 + rng() * 0.7) : isFlag ? (0.85 + rng() * 0.65) : (1.35 + rng() * 0.85);
+      t += w === 1 ? (2.8 + rng() * 0.7) : isFlag ? (0.78 + rng() * 0.55) : (1.35 + rng() * 0.85);
+    }
+
+    // PvZ Iconic "HUGE WAVE" Musou Horde Surge on Daily Flag Waves (Wave 4 & Wave 8)!
+    if (isFlag) {
+      const swarmLanes = shuffleRng(rng, [0, 1, 2, 3, 4]);
+      for (let k = 0; k < 16; k++) {
+        const lane = swarmLanes[(k + Math.floor(k / 5) * 2) % 5];
+        const sType = k % 5 === 4 ? 'c02' : 'c01';
+        spawns.push({ type: sType, lane, delay: Number((3.0 + k * 0.17).toFixed(2)), isSwarm: true });
+        enemySet.add(sType);
+      }
+      spawns.sort((a, b) => a.delay - b.delay);
     }
 
     waves.push({
       waveNum: w,
       isFlag,
+      isFinal,
       isMidBossWave: isMid,
       isBossWave: isFinal,
-      duration: Math.max(17, Math.round(t + (isFinal ? 16 : 8))),
+      duration: Math.max(19, Math.round(t + (isFinal ? 16 : 8))),
       spawns,
     });
   }
@@ -487,24 +516,24 @@ export function generateEndlessWave(waveNum, runSeed = 20261225) {
   const spawns = [];
   const waveFactor = waveNum === 1 ? 0.55 : 1.0;
   let budget = (11 + waveNum * 3.8 + Math.floor(waveNum / 5) * 6.0) * waveFactor * (isFlag ? 1.40 : 1.0);
-  let t = waveNum === 1 ? 8.5 : 2.2;
+  let t = waveNum === 1 ? 8.5 : (isFlag ? 3.5 : 2.2);
   const laneOrder = shuffleRng(rng, [0, 1, 2, 3, 4]);
   let lanePtr = 0;
 
   if (isBossWave) {
     const bossCycleIdx = Math.floor(waveNum / 5 - 1) % BOSS_CYCLE.length;
     const bossId = BOSS_CYCLE[bossCycleIdx];
-    spawns.push({ type: bossId, lane: 2, delay: t + 1.4 });
+    spawns.push({ type: bossId, lane: 2, delay: 4.9 });
     // Dual Bosses starting Wave 25+ for genuine endgame intensity!
     if (waveNum >= 25) {
       const boss2 = BOSS_CYCLE[(bossCycleIdx + 5) % BOSS_CYCLE.length];
-      spawns.push({ type: boss2, lane: 1, delay: t + 4.8 });
+      spawns.push({ type: boss2, lane: 1, delay: 8.2 });
     }
     budget *= 0.62;
   } else if (isMidWave && waveNum >= 8) {
     const elCount = waveNum >= 23 ? 2 : 1;
     for (let i = 0; i < elCount; i++) {
-      spawns.push({ type: pickRng(rng, elites), lane: laneOrder[lanePtr++ % 5], delay: t + 1.5 + i * 3.2 });
+      spawns.push({ type: pickRng(rng, elites), lane: laneOrder[lanePtr++ % 5], delay: 4.9 + i * 3.2 });
     }
     budget *= 0.72;
   }
@@ -523,17 +552,30 @@ export function generateEndlessWave(waveNum, runSeed = 20261225) {
     budget -= THREAT_WEIGHT[type] || 2;
     t += waveNum === 1
       ? 2.6 + rng() * 0.5
-      : Math.max(0.40, (isFlag ? 1.12 : 1.70) - Math.min(0.85, waveNum * 0.025) + rng() * 0.42);
+      : Math.max(0.40, (isFlag ? 1.02 : 1.70) - Math.min(0.85, waveNum * 0.025) + rng() * 0.42);
+  }
+
+  // PvZ Iconic "HUGE WAVE" Musou Horde Surge on Endless Flag Waves (Wave 3, 5, 8, 10...)
+  if (isFlag && waveNum >= 3) {
+    const swarmCnt = Math.min(24, 14 + Math.floor(waveNum / 4));
+    const swarmLanes = shuffleRng(rng, [0, 1, 2, 3, 4]);
+    for (let k = 0; k < swarmCnt; k++) {
+      const lane = swarmLanes[(k + Math.floor(k / 5) * 2) % 5];
+      const sType = (waveNum >= 6 && k % 5 === 4) ? 'c02' : 'c01';
+      spawns.push({ type: sType, lane, delay: Number((3.0 + k * 0.16).toFixed(2)), isSwarm: true });
+    }
+    spawns.sort((a, b) => a.delay - b.delay);
   }
 
   return {
     waveNum,
     isFlag,
+    isFinal: isBossWave,
     isBossWave,
     isMidBossWave: isMidWave && waveNum >= 8,
     hpScale: getEndlessHpScale(waveNum),
     dmgScale: getEndlessDmgScale(waveNum),
-    duration: Math.max(18, Math.round(t + (isBossWave ? 16 : 8))),
+    duration: Math.max(20, Math.round(t + (isBossWave ? 16 : 8))),
     spawns,
     map: CHAPTERS[Math.floor((waveNum - 1) / 5) % CHAPTERS.length].map,
   };

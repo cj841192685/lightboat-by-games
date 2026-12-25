@@ -136,18 +136,20 @@ class ArcadeAudio {
 
   playShot(kind = 'plasma') {
     const now = performance.now();
-    if (now - this.lastShotTs < 55) return;
+    const minGap = this.bgmIntensity ? 32 : 52;
+    if (now - this.lastShotTs < minGap) return;
     this.lastShotTs = now;
+    const pitchBoost = this.bgmIntensity ? 1.12 : 1.0;
     if (kind === 'laser') {
-      this.tone({ type: 'sawtooth', freq: 780, endFreq: 260, duration: 0.09, gain: 0.042, filterFreq: 1900 });
+      this.tone({ type: 'sawtooth', freq: 780 * pitchBoost, endFreq: 260 * pitchBoost, duration: 0.085, gain: 0.042, filterFreq: 2100 });
     } else if (kind === 'frost') {
-      this.tone({ type: 'triangle', freq: 1180, endFreq: 720, duration: 0.08, gain: 0.045 });
+      this.tone({ type: 'triangle', freq: 1180 * pitchBoost, endFreq: 720 * pitchBoost, duration: 0.075, gain: 0.044 });
     } else if (kind === 'missile') {
-      this.tone({ type: 'sawtooth', freq: 240, endFreq: 105, duration: 0.13, gain: 0.048, filterFreq: 850 });
+      this.tone({ type: 'sawtooth', freq: 240 * pitchBoost, endFreq: 105, duration: 0.12, gain: 0.046, filterFreq: 900 });
     } else if (kind === 'lightning') {
-      this.tone({ type: 'square', freq: 1460, endFreq: 420, duration: 0.07, gain: 0.036, filterFreq: 2200 });
+      this.tone({ type: 'square', freq: 1460 * pitchBoost, endFreq: 420, duration: 0.065, gain: 0.036, filterFreq: 2400 });
     } else {
-      this.tone({ type: 'triangle', freq: 640, endFreq: 310, duration: 0.06, gain: 0.035 });
+      this.tone({ type: 'triangle', freq: 640 * pitchBoost, endFreq: 310 * pitchBoost, duration: 0.055, gain: 0.036 });
     }
   }
 
@@ -250,6 +252,20 @@ class ArcadeAudio {
     for (let i = 0; i < 3; i++) {
       this.tone({ type: 'sawtooth', freq: 220, endFreq: 330, duration: 0.22, gain: 0.082, delay: i * 0.28, filterFreq: 900 });
     }
+  }
+
+  // Iconic PvZ-inspired "A Huge Wave Is Approaching!" twin sci-fi war-horn + siren fanfare
+  playHugeWaveHorn(isFinal = false) {
+    // Deep cinematic brass horn swell
+    this.tone({ type: 'sawtooth', freq: 110, endFreq: 116.54, duration: 0.65, gain: 0.11, delay: 0, filterFreq: 520 });
+    this.tone({ type: 'sawtooth', freq: 164.81, endFreq: 146.83, duration: 0.72, gain: 0.085, delay: 0.06, filterFreq: 760 });
+    this.tone({ type: 'sawtooth', freq: isFinal ? 130.81 : 123.47, endFreq: 98, duration: 0.95, gain: 0.115, delay: 0.72, filterFreq: 620 });
+    // Twin pulsing radar alert pings
+    const pings = isFinal ? [587.33, 880, 587.33, 987.77] : [523.25, 783.99, 523.25];
+    pings.forEach((f, idx) => {
+      this.tone({ type: 'triangle', freq: f, endFreq: f * 1.06, duration: 0.18, gain: 0.078, delay: 0.12 + idx * 0.32 });
+    });
+    this.noise({ duration: 0.45, gain: 0.065, filterFreq: 480, delay: 0.05 });
   }
 
   playMower() {

@@ -115,6 +115,7 @@ export class BattleEngine {
 
     this.overdrive = 0;       // 0..100
     this.overdriveTimer = 0;  // >0 when active
+    this.overdriveExtended = 0;
 
     // Combat entities
     this.grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -157,6 +158,7 @@ export class BattleEngine {
     this.bannerText = '';
     this.bannerTimer = 0;
     this.bannerTone = 'purple';
+    this.hugeWaveAlert = null;
     this.screenShake = 0;
 
     // Endless specific
@@ -382,9 +384,16 @@ export class BattleEngine {
     }
     this.overdrive = 0;
     this.overdriveTimer = 8.0;
-    this.screenShake = 12;
+    this.overdriveExtended = 0;
+    this.screenShake = 14;
     AudioFX.playOverdrive();
     Platform.unlockAchievements('overdrive_blast');
+
+    // Instant frame-1 eruption: reset every unit's fireTimer so the entire fleet bursts immediately!
+    for (const u of this.units) {
+      u.fireTimer = 0;
+      u.specialTimer = Math.min(u.specialTimer, 0.35);
+    }
 
     // Clear all enemy bullets & deal sweeping orbital shockwave across all lanes!
     this.enemyBullets = [];
@@ -405,11 +414,14 @@ export class BattleEngine {
         AudioFX.playBossInterrupt();
       }
     }
+    // Tactile orbital activation pulse: shakes, softens & briefly staggers incoming enemies WITHOUT insta-deleting
+    // the swarm before the player watches their +185% hyper-speed bullet storm mow them down!
     const scale = this.getCurrentHpScale();
-    const blastDmg = Math.round(220 * (1 + (scale - 1) * 0.45));
+    const pulseDmg = Math.round(42 * (1 + (scale - 1) * 0.35));
     for (const e of this.enemies) {
-      this.damageEnemy(e, blastDmg, { ignoreShield: true, color: '#ffe08a', isCrit: true });
-      if (!e.def.immuneSlow) e.stunTimer = Math.max(e.stunTimer, 1.0);
+      const cappedDmg = e.def.isBoss ? pulseDmg : Math.min(pulseDmg, Math.max(12, Math.floor(e.hp * 0.28)));
+      this.damageEnemy(e, cappedDmg, { ignoreShield: true, color: '#ffe08a' });
+      if (!e.def.immuneSlow) e.stunTimer = Math.max(e.stunTimer, 0.48);
     }
     for (let r = 0; r < ROWS; r++) {
       this.beams.push({
@@ -418,7 +430,7 @@ export class BattleEngine {
       });
     }
     this.showBanner(
-      interruptedBoss ? '⚡ 完美打断首领蓄力！雷霆暴走全军狂飙！' : '⚡ 雷霆暴走开启！全军攻速 +85% · 伤害 +40%',
+      interruptedBoss ? '⚡ 完美打断首领蓄力！雷霆暴走攻速+185%穿透割草开启！' : '⚡ 雷霆暴走开启！攻速+185% · 弹幕穿透 · 击杀连环殉爆！',
       'gold',
       2.6
     );
@@ -837,30 +849,53 @@ export class BattleEngine {
     this.betweenWaveTimer = 0;
 
     const w = this.currentWaveData;
-    // Stage 1 Wave 4 Adrenaline Trial: grant free full Overdrive charge so new players feel the signature rush!
-    if (this.mode === 'campaign' && this.stage?.stageNum === 1 && w.waveNum === this.stage.totalWaves && this.overdrive < 100 && this.overdriveTimer <= 0) {
+    const isStage1Finale = this.mode === 'campaign' && this.stage?.stageNum === 1 && w.waveNum === this.stage.totalWaves;
+    // Stage 1 Wave 4 Adrenaline Trial: grant free 100% Overdrive right as the iconic PvZ Huge Wave alert fires!
+    if (isStage1Finale && this.overdrive < 100 && this.overdriveTimer <= 0) {
       this.overdrive = 100;
       AudioFX.playOverclock();
-      this.showBanner('⚡ 联邦支援 · 雷霆暴走就绪！按 [Space] 清屏决胜！', 'gold', 3.4);
       this.cb.onHudUpdate?.(this.getHudSnapshot());
-      return;
     }
-    if (w.isBossWave) {
-      AudioFX.playBossWarning();
-      const bossSpawn = w.spawns.find(s => ENEMIES[s.type]?.isBoss);
-      const bName = bossSpawn ? ENEMIES[bossSpawn.type].name : '首领';
-      this.showBanner(`⚠️ 高能预警 · 首领「${bName}」降临！`, 'red', 3.0);
+
+    if (w.isFlag) {
+      const isFinalWave = Boolean(w.isFinal || w.isBossWave);
+      AudioFX.playHugeWaveHorn(isFinalWave);
+      this.screenShake = Math.max(this.screenShake, 7);
+      let mainTitle = '⚠️ 有一大波敌机即将到达战场！';
+      if (w.isBossWave) {
+        const bossSpawn = w.spawns.find(s => ENEMIES[s.type]?.isBoss);
+        const bName = bossSpawn ? ENEMIES[bossSpawn.type].name : '首领';
+        mainTitle = isFinalWave
+          ? `🚨 有一大波敌机与首领「${bName}」即将到达战场！`
+          : `⚠️ 有一大波敌机即将到达战场！`;
+      } else if (isFinalWave) {
+        mainTitle = '🚨 最后一大波敌机即将到达战场！';
+      }
+      const subHint = isStage1Finale
+        ? '⚡ 联邦支援：雷霆暴走已满能！等敌群入场按 [Space] 畅快割草！'
+        : this.overdrive >= 100
+          ? '⚡ 雷霆暴走已满能！等敌群涌入按 [Space] 攻速+185%畅快割草！'
+          : this.overdriveTimer > 0
+            ? '🔥 暴走火力全开中！尽情收割密集敌潮！'
+            : `🔥 第 ${w.waveNum} 波大规模敌机集群突袭 · 准备全线火力压制与暴走收割！`;
+      this.hugeWaveAlert = {
+        title: mainTitle,
+        sub: subHint,
+        waveNum: w.waveNum,
+        isFinal: isFinalWave,
+        isBoss: Boolean(w.isBossWave),
+        life: 2.9,
+        maxLife: 2.9,
+      };
     } else if (w.isMidBossWave) {
       AudioFX.playBossWarning();
       this.showBanner(`⚠️ 精英突袭 · 第 ${w.waveNum} 波中首领来袭！`, 'gold', 2.6);
-    } else if (w.isFlag) {
-      this.showBanner(`🚩 敌军大波总攻 · 第 ${w.waveNum} 波`, 'gold', 2.2);
     } else if (w.waveNum > 1) {
       this.showBanner(`第 ${w.waveNum} 波敌机编队来袭`, 'purple', 1.6);
     }
   }
 
-  spawnEnemy(typeId, lane, xOverride = null) {
+  spawnEnemy(typeId, lane, xOverride = null, isSwarm = false) {
     const def = ENEMIES[typeId];
     if (!def) return null;
     let hpScale = this.getCurrentHpScale();
@@ -869,16 +904,18 @@ export class BattleEngine {
       if (this.currentWaveIdx === 0) hpScale *= 0.56;
       else if (this.currentWaveIdx === 1) hpScale *= 0.78;
     }
+    if (isSwarm) hpScale *= 0.50;
     const dmgScale = this.getCurrentDmgScale();
     const spdMult = this.stage?.mutator?.enemySpeedMult || 1.0;
 
     const hp = Math.round(def.hp * hpScale);
-    const armor = Math.round((def.armor || 0) * hpScale);
-    const shield = Math.round((def.shield || 0) * hpScale);
+    const armor = isSwarm ? 0 : Math.round((def.armor || 0) * hpScale);
+    const shield = isSwarm ? 0 : Math.round((def.shield || 0) * hpScale);
 
     const e = {
       uid: this.uidCounter++,
       def,
+      isSwarm: Boolean(isSwarm),
       row: Math.max(0, Math.min(ROWS - 1, lane)),
       x: xOverride != null ? xOverride : LOGICAL_W + 32,
       y: this.rowToY(Math.max(0, Math.min(ROWS - 1, lane))),
@@ -1139,6 +1176,10 @@ export class BattleEngine {
       this.bossIntro.life -= dt;
       if (this.bossIntro.life <= 0) this.bossIntro = null;
     }
+    if (this.hugeWaveAlert) {
+      this.hugeWaveAlert.life -= dt;
+      if (this.hugeWaveAlert.life <= 0) this.hugeWaveAlert = null;
+    }
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.comboCount = 0;
@@ -1165,9 +1206,10 @@ export class BattleEngine {
       this.spawnCrystal(sx, 20, 25, true);
     }
 
-    // Starfield drift
+    // Starfield drift (hyper-warp 4.2x speed streaks during Overdrive!)
+    const starSpdMult = this.overdriveTimer > 0 ? 4.2 : 1.0;
     for (const st of this.stars) {
-      st.x -= st.spd * dt;
+      st.x -= st.spd * starSpdMult * dt;
       if (st.x < 0) { st.x = LOGICAL_W; st.y = Math.random() * LOGICAL_H; }
     }
 
@@ -1223,7 +1265,7 @@ export class BattleEngine {
 
     while (this.waveSpawnedCount < w.spawns.length && this.waveElapsed >= w.spawns[this.waveSpawnedCount].delay) {
       const sp = w.spawns[this.waveSpawnedCount++];
-      this.spawnEnemy(sp.type, sp.lane);
+      this.spawnEnemy(sp.type, sp.lane, null, Boolean(sp.isSwarm));
     }
 
     const allSpawned = this.waveSpawnedCount >= w.spawns.length;
@@ -1298,11 +1340,11 @@ export class BattleEngine {
     if (this.hasSynergy('titan_ascend')) {
       dmgBonus += 0.15;
     }
-    const odRate = this.overdriveTimer > 0 ? 1.85 : 1.0;
-    const odDmg = this.overdriveTimer > 0 ? (1.40 + (this.perks.odDmgBonus || 0)) : 1.0;
+    const odRate = this.overdriveTimer > 0 ? 2.85 : 1.0;
+    const odDmg = this.overdriveTimer > 0 ? (1.15 + (this.perks.odDmgBonus || 0)) : 1.0;
     const oc = OVERCLOCK_CONFIG[u.level - 1];
     return {
-      rateMult: (1 + rateBonus) * this.perks.rateMult * odRate * empSlow,
+      rateMult: (1 + rateBonus) * (oc.rateMult || 1.0) * this.perks.rateMult * odRate * empSlow,
       dmgMult: oc.dmgMult * (1 + dmgBonus) * this.perks.dmgMult * odDmg,
       ecoMult: oc.ecoMult,
       buffed: rateBonus > 0 || dmgBonus > 0,
@@ -1410,13 +1452,34 @@ export class BattleEngine {
         const beforeProj = this.projectiles.length;
         const fired = this.fireUnitWeapon(u, buffs);
         for (let pi = beforeProj; pi < this.projectiles.length; pi++) {
-          this.projectiles[pi].ownerId = u.def.id;
+          const pr = this.projectiles[pi];
+          pr.ownerId = u.def.id;
+          // Overdrive Musou Pierce: ALL projectiles gain +2 pierce during Overdrive to shred dense packs!
+          if (this.overdriveTimer > 0) {
+            pr.pierceLeft = (pr.pierceLeft || 1) + 2;
+            if (!pr.hitSet) pr.hitSet = new Set();
+          }
         }
         this._currentShooterId = null;
         if (fired) {
+          // Overdrive Wing-Barrage Expansion: launch 2 supersonic angled piercing golden bolts alongside every shot!
+          if (this.overdriveTimer > 0 && !u.def.produceAmount && !u.def.isInstant) {
+            const wingDmg = Math.max(8, Math.round(u.def.atk * buffs.dmgMult * 0.22));
+            const wingSprite = u.def.bzBulletSprite || u.def.bulletSprite;
+            for (const ang of [-0.11, 0.11]) {
+              this.projectiles.push({
+                x: u.x + 24, y: u.y,
+                vx: Math.cos(ang) * 720, vy: Math.sin(ang) * 720,
+                dmg: wingDmg, color: '#ffe08a', radius: 9, kind: 'free_bolt',
+                sprite: wingSprite, spriteSize: 34, ownerId: u.def.id,
+                pierceLeft: 3, hitSet: new Set(),
+                isOverdriveBolt: true, life: 1.5,
+              });
+            }
+          }
           u.fireTimer = u.def.fireInterval;
-          u.recoil = 5;
-          this.spawnMuzzleFlash(u.x + 25, u.y, u.def.color || '#ffe08a');
+          u.recoil = this.overdriveTimer > 0 ? 7 : 5;
+          this.spawnMuzzleFlash(u.x + 25, u.y, this.overdriveTimer > 0 ? '#ffe08a' : (u.def.color || '#ffe08a'));
         } else {
           u.fireTimer = 0.14; // quick re-check when idle
         }
@@ -1896,18 +1959,42 @@ export class BattleEngine {
     }
 
     if (e.hp <= 0) {
-      this.killEnemy(e, ownerId);
+      this.killEnemy(e, ownerId, opts.chainDepth || 0);
     }
   }
 
-  killEnemy(e, killerId = null) {
+  killEnemy(e, killerId = null, chainDepth = 0) {
     if (e.dead) return;
     e.dead = true;
     this.kills += 1;
     this.recordUnitStat(killerId, 0, 0, 1);
     Platform.profile.totalKills = (Platform.profile.totalKills || 0) + 1;
-    this.addOverdrive(e.def.isBoss ? 25 : e.def.isElite ? 9 : 2.8);
+    this.addOverdrive(e.def.isBoss ? 25 : e.def.isElite ? 9 : e.isSwarm ? 2.0 : 3.4);
     AudioFX.playExplosion(e.def.isBoss || e.def.isElite);
+
+    // Overdrive Musou Chain Detonation + Kill Extension (+0.18s per kill, up to +3.6s)!
+    if (this.overdriveTimer > 0) {
+      if (this.overdriveExtended < 3.6) {
+        const ext = Math.min(0.18, 3.6 - this.overdriveExtended);
+        this.overdriveTimer += ext;
+        this.overdriveExtended += ext;
+      }
+      if (chainDepth < 2) {
+        const detRadius = CELL_W * 1.25;
+        const detDmg = Math.max(85, Math.round(e.maxHp * 0.28));
+        this.beams.push({ type: 'ring', x: e.x, y: e.y, radius: detRadius * 0.85, color: '#ffe08a', life: 0.26, maxLife: 0.26 });
+        for (const other of [...this.enemies]) {
+          if (other === e || other.dead) continue;
+          if (Math.hypot(other.x - e.x, other.y - e.y) <= detRadius) {
+            // Preserve epic Boss showdown duration while melting hordes like butter!
+            const finalDetDmg = other.def.isBoss ? Math.round(detDmg * 0.30) : detDmg;
+            this.damageEnemy(other, finalDetDmg, {
+              ownerId: killerId, ignoreShield: true, color: '#ffe08a', isCrit: true, chainDepth: chainDepth + 1,
+            });
+          }
+        }
+      }
+    }
 
     // Kill Streak Combo Dopamine Loop (every 10 streak drops +20 crystal & +8% overdrive!)
     this.comboCount += 1;
@@ -1972,8 +2059,9 @@ export class BattleEngine {
         p.y += (p.targetY - p.y) * Math.min(1, dt * 12);
       }
 
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      const odSpd = this.overdriveTimer > 0 ? 1.42 : 1.0;
+      p.x += p.vx * odSpd * dt;
+      p.y += p.vy * odSpd * dt;
       if (p.life !== undefined) {
         p.life -= dt;
         if (p.life <= 0) {
@@ -2009,7 +2097,8 @@ export class BattleEngine {
           : (Math.abs(e.y - p.y) <= CELL_H * 0.46 && Math.abs(e.x - p.x) <= hitR);
         if (!sameLaneCheck) continue;
 
-        this.damageEnemy(e, p.dmg, {
+        const hitDmg = (p.isOverdriveBolt && e.def.isBoss) ? Math.round(p.dmg * 0.55) : p.dmg;
+        this.damageEnemy(e, hitDmg, {
           ownerId: p.ownerId,
           ignoreShield: p.ignoreShield,
           slowFactor: p.slowFactor,
@@ -2616,14 +2705,50 @@ export class BattleEngine {
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-    // 3-layer twinkling drifting stars
+    // 3-layer twinkling drifting stars (stretch into glowing warp lines during Overdrive!)
+    const inOd = this.overdriveTimer > 0;
     for (const st of this.stars) {
       const tw = 0.72 + 0.28 * Math.sin(this.elapsedTime * 2.5 + (st.tw || 0));
-      ctx.globalAlpha = st.a * tw;
-      ctx.fillStyle = st.col || '#dbe6ff';
-      ctx.fillRect(st.x, st.y, st.r, st.r);
+      ctx.globalAlpha = inOd ? Math.min(1, st.a * 1.35) : (st.a * tw);
+      ctx.fillStyle = inOd ? (st.r > 1.3 ? '#ffe08a' : '#dbe6ff') : (st.col || '#dbe6ff');
+      if (inOd) {
+        ctx.fillRect(st.x, st.y, st.r * 9 + 10, Math.max(1.2, st.r * 0.9));
+      } else {
+        ctx.fillRect(st.x, st.y, st.r, st.r);
+      }
     }
     ctx.globalAlpha = 1;
+
+    // Overdrive Golden Hyper-Atmosphere Edge Glow & Kinetic Speed Streaks!
+    if (inOd) {
+      const pulse = 0.55 + 0.45 * Math.sin(this.elapsedTime * 16);
+      ctx.save();
+      const topGlow = ctx.createLinearGradient(0, 0, 0, 88);
+      topGlow.addColorStop(0, `rgba(255, 214, 102, ${0.22 + pulse * 0.14})`);
+      topGlow.addColorStop(1, 'rgba(255, 214, 102, 0)');
+      ctx.fillStyle = topGlow;
+      ctx.fillRect(0, 0, LOGICAL_W, 88);
+
+      const botGlow = ctx.createLinearGradient(0, LOGICAL_H, 0, LOGICAL_H - 88);
+      botGlow.addColorStop(0, `rgba(255, 214, 102, ${0.22 + pulse * 0.14})`);
+      botGlow.addColorStop(1, 'rgba(255, 214, 102, 0)');
+      ctx.fillStyle = botGlow;
+      ctx.fillRect(0, LOGICAL_H - 88, LOGICAL_W, 88);
+
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(255, 224, 138, ${0.28 + pulse * 0.22})`;
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 14; k++) {
+        const sx = LOGICAL_W - (((this.elapsedTime * (780 + (k % 5) * 140) + k * 197) % (LOGICAL_W + 220)) - 110);
+        const sy = (k % 2 === 0 ? 14 + (k * 9) % 52 : LOGICAL_H - 16 - (k * 11) % 52);
+        const slen = 65 + (k % 4) * 32;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + slen, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // 2. 5x9 Tactical Hangar Grid (Gestalt alternating lane depth + clean boundary)
     this.renderGrid(ctx);
@@ -2654,9 +2779,10 @@ export class BattleEngine {
     this.renderCombatJuice(ctx);
     this.renderParticlesAndFloaters(ctx);
 
-    // 11. Arcade Kill-Streak Combo Badge, Boss Intro Spotlight & Center Wave Banner
+    // 11. Arcade Kill-Streak Combo Badge, Iconic PvZ Huge-Wave Alert, Boss Intro Spotlight & Center Wave Banner
     if (this.comboCount >= 3) this.renderComboBadge(ctx);
-    if (this.bossIntro) this.renderBossIntro(ctx);
+    if (this.hugeWaveAlert) this.renderHugeWaveAlert(ctx);
+    else if (this.bossIntro) this.renderBossIntro(ctx);
     else if (this.bannerTimer > 0 && this.bannerText) this.renderBanner(ctx);
 
     ctx.restore();
@@ -3323,7 +3449,20 @@ export class BattleEngine {
         const sz = p.spriteSize || 42;
         if (this.overdriveTimer > 0) {
           ctx.globalCompositeOperation = 'lighter';
-          this.drawAspect(ctx, spImg, sz * 1.12);
+          // Sleek tapered supersonic golden comet trail fading cleanly to transparent!
+          const tailLen = sz * 0.95;
+          const tg = ctx.createLinearGradient(0, sz * 0.08, 0, sz * 0.08 + tailLen);
+          tg.addColorStop(0, p.isOverdriveBolt ? 'rgba(255, 232, 150, 0.72)' : 'rgba(255, 224, 138, 0.52)');
+          tg.addColorStop(0.45, 'rgba(255, 180, 72, 0.22)');
+          tg.addColorStop(1, 'rgba(255, 160, 60, 0)');
+          ctx.fillStyle = tg;
+          ctx.beginPath();
+          ctx.moveTo(-sz * 0.09, sz * 0.12);
+          ctx.lineTo(sz * 0.09, sz * 0.12);
+          ctx.lineTo(0, sz * 0.12 + tailLen);
+          ctx.closePath();
+          ctx.fill();
+          this.drawAspect(ctx, spImg, sz * 1.22);
         } else {
           this.drawAspect(ctx, spImg, sz);
         }
@@ -3505,27 +3644,145 @@ export class BattleEngine {
 
   renderComboBadge(ctx) {
     const ratio = Math.max(0, Math.min(1, this.comboTimer / 4.6));
-    const bx = LOGICAL_W - 156, by = 12;
-    const isHot = this.comboCount >= 10;
+    const c = this.comboCount;
+    const bw = c >= 10 ? 186 : 144;
+    const bx = LOGICAL_W - bw - 12, by = 12;
+    const isMusou = c >= 20;
+    const isHot = c >= 10;
+    const label = c >= 35
+      ? `👑 ${c}连破 · 雷霆无双!`
+      : c >= 20
+        ? `💥 ${c}连破 · 割草横扫!`
+        : c >= 10
+          ? `⚡ ${c}连破 · 狂飙!`
+          : `🔥 ${c} 连破`;
     ctx.save();
-    ctx.fillStyle = isHot ? 'rgba(54, 22, 42, 0.86)' : 'rgba(20, 24, 40, 0.82)';
-    ctx.strokeStyle = isHot ? '#ffe08a' : 'rgba(183, 167, 255, 0.55)';
-    ctx.lineWidth = isHot ? 1.8 : 1.2;
+    ctx.fillStyle = isMusou ? 'rgba(72, 20, 38, 0.92)' : isHot ? 'rgba(54, 22, 42, 0.88)' : 'rgba(20, 24, 40, 0.82)';
+    ctx.strokeStyle = isMusou ? '#ffe08a' : isHot ? '#fb923c' : 'rgba(183, 167, 255, 0.55)';
+    ctx.lineWidth = isMusou ? 2.2 : isHot ? 1.8 : 1.2;
     ctx.beginPath();
-    ctx.roundRect(bx, by, 144, 38, 10);
+    ctx.roundRect(bx, by, bw, 38, 10);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = isHot ? '#ffe08a' : '#d6ccff';
-    ctx.font = '900 15px "PingFang SC", system-ui, sans-serif';
+    ctx.fillStyle = isMusou ? '#ffe08a' : isHot ? '#ffdf9e' : '#d6ccff';
+    ctx.font = `900 ${isMusou ? 14 : 14.5}px "PingFang SC", system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(`🔥 ${this.comboCount} 连破`, bx + 72, by + 20);
+    ctx.fillText(label, bx + bw / 2, by + 20);
 
     // Decaying neon fuse bar
+    const barW = bw - 24;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.fillRect(bx + 12, by + 28, 120, 4);
-    ctx.fillStyle = isHot ? '#ffe08a' : '#b7a7ff';
-    ctx.fillRect(bx + 12, by + 28, 120 * ratio, 4);
+    ctx.fillRect(bx + 12, by + 28, barW, 4);
+    ctx.fillStyle = isMusou ? '#ff5c7a' : isHot ? '#ffe08a' : '#b7a7ff';
+    ctx.fillRect(bx + 12, by + 28, barW * ratio, 4);
+    ctx.restore();
+  }
+
+  renderHugeWaveAlert(ctx) {
+    const hw = this.hugeWaveAlert;
+    if (!hw) return;
+    const elapsed = hw.maxLife - hw.life;
+    const fadeIn = Math.min(1, elapsed / 0.20);
+    const fadeOut = Math.min(1, hw.life / 0.42);
+    const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+    // Punchy PvZ elastic slam-in scale (1.42 -> 1.0 over first 0.24s)
+    const slamT = Math.min(1, elapsed / 0.24);
+    const scale = 1 + (1 - slamT) * (1 - slamT) * 0.42;
+    const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTime * 16);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Subtle crimson tactical danger edge pulse across full canvas
+    const edgeGrad = ctx.createRadialGradient(LOGICAL_W / 2, LOGICAL_H / 2, 160, LOGICAL_W / 2, LOGICAL_H / 2, 620);
+    edgeGrad.addColorStop(0, 'rgba(255, 56, 92, 0)');
+    edgeGrad.addColorStop(1, `rgba(255, 56, 92, ${0.18 + pulse * 0.14})`);
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // Center full-width dark crimson-gold warning banner
+    const cy = LOGICAL_H * 0.47;
+    const bh = 112;
+    const by = cy - bh / 2;
+
+    const bgGrad = ctx.createLinearGradient(0, by, LOGICAL_W, by);
+    bgGrad.addColorStop(0, 'rgba(22, 8, 16, 0.12)');
+    bgGrad.addColorStop(0.14, 'rgba(42, 10, 22, 0.92)');
+    bgGrad.addColorStop(0.5, 'rgba(62, 12, 28, 0.96)');
+    bgGrad.addColorStop(0.86, 'rgba(42, 10, 22, 0.92)');
+    bgGrad.addColorStop(1, 'rgba(22, 8, 16, 0.12)');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, by, LOGICAL_W, bh);
+
+    // Animated diagonal hazard warning stripes along top & bottom edges
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, by, LOGICAL_W, 8);
+    ctx.rect(0, by + bh - 8, LOGICAL_W, 8);
+    ctx.clip();
+    ctx.fillStyle = '#2a0b15';
+    ctx.fillRect(0, by, LOGICAL_W, bh);
+    const shift = (this.elapsedTime * 90) % 36;
+    ctx.fillStyle = hw.isFinal ? '#ffe08a' : '#ff5c7a';
+    for (let sx = -40 + shift; sx < LOGICAL_W + 40; sx += 36) {
+      ctx.beginPath();
+      ctx.moveTo(sx, by);
+      ctx.lineTo(sx + 18, by);
+      ctx.lineTo(sx + 8, by + bh);
+      ctx.lineTo(sx - 10, by + bh);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Glowing hairline separators
+    ctx.fillStyle = `rgba(255, 224, 138, ${0.55 + pulse * 0.35})`;
+    ctx.fillRect(60, by + 8, LOGICAL_W - 120, 1.5);
+    ctx.fillRect(60, by + bh - 9.5, LOGICAL_W - 120, 1.5);
+
+    // Top micro-tag
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff9bb0';
+    ctx.font = '800 12px "PingFang SC", system-ui, sans-serif';
+    ctx.fillText(`HIGH-THREAT FLEET INBOUND · WAVE ${hw.waveNum}`, LOGICAL_W / 2, by + 27);
+
+    // Iconic PvZ SLAM-IN Headline!
+    ctx.save();
+    ctx.translate(LOGICAL_W / 2, by + 63);
+    ctx.scale(scale, scale);
+    const titleFontSize = hw.title.length > 20 ? 27 : 31;
+    ctx.font = `900 ${titleFontSize}px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(20, 4, 10, 0.95)';
+    ctx.strokeText(hw.title, 0, 0);
+
+    const textGrad = ctx.createLinearGradient(0, -20, 0, 12);
+    textGrad.addColorStop(0, '#fff7d6');
+    textGrad.addColorStop(0.55, '#ffe08a');
+    textGrad.addColorStop(1, '#ff6b7a');
+    ctx.fillStyle = textGrad;
+    ctx.shadowColor = 'rgba(255, 92, 122, 0.85)';
+    ctx.shadowBlur = 18;
+    ctx.fillText(hw.title, 0, 0);
+    ctx.restore();
+
+    // Dynamic tactical hint (pulses gold when Overdrive is ready!)
+    const odReady = this.overdrive >= 100;
+    ctx.fillStyle = odReady ? '#ffe08a' : '#f1e8ff';
+    ctx.font = `800 ${odReady ? 14.5 : 13.5}px "PingFang SC", system-ui, sans-serif`;
+    ctx.fillText(hw.sub, LOGICAL_W / 2, by + 91);
+
+    // Incoming countdown progress bar (fills right as the enemy wave arrives!)
+    const prog = Math.min(1, elapsed / hw.maxLife);
+    const barW = 300;
+    const barX = (LOGICAL_W - barW) / 2;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(barX, by + 98, barW, 3);
+    ctx.fillStyle = odReady ? '#ffe08a' : '#ff5c7a';
+    ctx.fillRect(barX, by + 98, barW * (1 - prog), 3);
+
     ctx.restore();
   }
 

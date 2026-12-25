@@ -273,9 +273,9 @@ export const UNITS = [
 export const UNIT_MAP = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
 export const OVERCLOCK_CONFIG = [
-  { level: 1, label: 'Lv.1', costRatio: 0, dmgMult: 1.0, hpMult: 1.0, ecoMult: 1.0 },
-  { level: 2, label: 'Lv.2 超频', costRatio: 0.72, dmgMult: 1.65, hpMult: 1.55, ecoMult: 1.45 },
-  { level: 3, label: 'Lv.3 终极', costRatio: 1.05, dmgMult: 2.65, hpMult: 2.35, ecoMult: 1.95 },
+  { level: 1, label: 'Lv.1', costRatio: 0, dmgMult: 1.0, rateMult: 1.0, hpMult: 1.0, ecoMult: 1.0 },
+  { level: 2, label: 'Lv.2 超频', costRatio: 0.72, dmgMult: 1.48, rateMult: 1.15, hpMult: 1.55, ecoMult: 1.45 },
+  { level: 3, label: 'Lv.3 终极', costRatio: 1.05, dmgMult: 2.08, rateMult: 1.32, hpMult: 2.35, ecoMult: 1.95 },
 ];
 
 export function isUnitUnlocked(unit, maxStageCleared, bestEndlessWave) {
@@ -289,6 +289,7 @@ export function isUnitUnlocked(unit, maxStageCleared, bestEndlessWave) {
 export function getUnitEffectiveDps(unit, level = 1) {
   const oc = OVERCLOCK_CONFIG[Math.min(2, Math.max(0, level - 1))];
   const mult = oc.dmgMult;
+  const rate = oc.rateMult || 1.0;
   if (unit.isInstant) return Math.round(unit.atk * mult);
   let shots = 1;
   if (unit.pattern === 'dawn_fan') shots = 2.4;
@@ -300,9 +301,9 @@ export function getUnitEffectiveDps(unit, level = 1) {
   else if (unit.pattern === 'feather_storm') shots = 6;
   else if (unit.pattern === 'glacier_lord') shots = 2.4;
   else if (unit.pattern === 'chain_lightning') shots = 2.5;
-  let base = (unit.atk * shots * mult) / unit.fireInterval;
-  if (unit.missileDamage) base += (unit.missileCount * unit.missileDamage * mult) / unit.missileInterval;
+  let base = (unit.atk * shots * mult * rate) / unit.fireInterval;
+  if (unit.missileDamage) base += (unit.missileCount * unit.missileDamage * mult * rate) / unit.missileInterval;
   if (unit.vortexDamage) base += (unit.vortexDamage * mult) / unit.vortexInterval;
-  if (unit.novaDamage) base += (unit.novaDamage * mult) / (unit.fireInterval * unit.novaEvery);
+  if (unit.novaDamage) base += (unit.novaDamage * mult * rate) / (unit.fireInterval * unit.novaEvery);
   return Math.round(base);
 }

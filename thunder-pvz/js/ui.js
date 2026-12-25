@@ -669,9 +669,10 @@ export class GameUI {
     const odBtn = $('btn-overdrive');
     const odReady = snap.overdrive >= 100 && !snap.overdriveActive;
     odBtn.classList.toggle('ready', odReady);
-    $('od-fill').style.width = snap.overdriveActive ? `${(snap.overdriveTimer / 8.0) * 100}%` : `${snap.overdrive}%`;
+    odBtn.classList.toggle('active-fury', Boolean(snap.overdriveActive));
+    $('od-fill').style.width = snap.overdriveActive ? `${Math.min(100, (snap.overdriveTimer / 8.0) * 100)}%` : `${snap.overdrive}%`;
     $('od-label').textContent = snap.overdriveActive
-      ? `🔥 雷霆暴走中！剩余 ${snap.overdriveTimer.toFixed(1)}s`
+      ? `🔥 暴走割草中！攻速+185% (${snap.overdriveTimer.toFixed(1)}s)`
       : odReady
         ? '⚡ 雷霆暴走就绪！点击或按 [Space]'
         : `⚡ 雷霆暴走充能 ${snap.overdrive}%`;
@@ -1124,7 +1125,7 @@ export class GameUI {
           <ul style="padding-left:16px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-muted)">
             <li><strong style="color:var(--text)">产矿与布阵</strong>：先部署产矿机，数字键 <kbd>1~8</kbd> 或拖拽快速布阵；双击/Shift+点击场上战机可<strong>一键超频</strong>至 Lv.2 (+65%攻) / Lv.3 (+165%攻)！</li>
             <li><strong style="color:var(--text)">4 大雷霆羁绊</strong>：❄️🔥冰火交响(+35%融化伤) · ⚡超导矩阵(+16%暴击) · 🛡️铁壁联防(前排减伤22%+后排攻速18%) · 👑战神共鸣(+15%伤/+30%暴走)。</li>
-            <li><strong style="color:var(--text)">暴走打断首领 [Space]</strong>：满 100% 释放全屏清弹；若在<strong>首领红条蓄力时释放</strong>将完美打断并使其瘫痪 2.2s！</li>
+            <li><strong style="color:var(--text)">大波警报 & 暴走割草 [Space]</strong>：逢旗标大波触发「有一大波敌机即将到达战场」高能警报并涌出密集敌潮！此时释放雷霆暴走，全军<strong>攻速 +185% · 弹幕穿透 · 附加双翼金弹 · 击杀连环殉爆并续时</strong>，畅享满屏割草快感；在首领蓄力时释放还可完美打断并瘫痪 2.2s！</li>
             <li><strong style="color:var(--text)">随机空投 & 星星科技</strong>：战场会随机空投紫色补给箱（全卡瞬冷/必暴/+120星能）；攒闯关星星可永久激活 6 项⭐星海科技！</li>
           </ul>
         </div>
