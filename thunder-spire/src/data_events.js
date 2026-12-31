@@ -1,8 +1,19 @@
 // 12 Authentic Slay the Spire-flavored Sci-Fi Events with Act Gating & Balanced Risk/Reward
 
-function generateRandomEvent(run, forcedId = null) {
+function generateRandomEvent(run, forcedId = null, randFn = Math.random, forcedAllyId = null) {
+  const baseRand = typeof randFn === 'function' ? randFn : Math.random;
+  const shuffleWith = (arr, rFn) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rFn() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
   const otherPilots = PILOTS.filter(p => p.id !== run.pilotId);
-  const ally = otherPilots[Math.floor(Math.random() * otherPilots.length)];
+  const ally = (forcedAllyId !== null && forcedAllyId !== undefined)
+    ? (otherPilots.find(p => p.id === forcedAllyId) || otherPilots[0])
+    : otherPilots[Math.floor(baseRand() * otherPilots.length)];
   const podHpLoss = Math.max(12, Math.round(run.maxHp * 0.22));
   const idolHpLoss = Math.max(14, Math.round(run.maxHp * 0.22));
   const altarHpLoss = Math.max(18, Math.round(run.maxHp * 0.24));
@@ -14,6 +25,7 @@ function generateRandomEvent(run, forcedId = null) {
     {
       id: 'copilot_meet',
       minAct: 1,
+      allyId: ally.id,
       title: `星海偶遇：${ally.name}驰援`,
       portrait: ally.portrait,
       text: `跃迁航道中，${ally.zodiac}驾驶员「${ally.name}」向你发来加密通讯：“前方的尖塔火力密集，需要我的战术支援吗？”`,
@@ -71,11 +83,11 @@ function generateRandomEvent(run, forcedId = null) {
           tone: 'risk',
           disabled: (g) => !g.run.deck.some(c => !c.upgraded && (c.id.endsWith('_strike') || c.id.endsWith('_defend'))),
           apply: (g) => {
-            const cands = g.run.deck
-              .filter(c => !c.upgraded && (c.id.endsWith('_strike') || c.id.endsWith('_defend')))
-              .slice()
-              .sort(() => Math.random() - 0.5)
-              .slice(0, 3);
+            const rFn = g.rng || baseRand;
+            const cands = shuffleWith(
+              g.run.deck.filter(c => !c.upgraded && (c.id.endsWith('_strike') || c.id.endsWith('_defend'))),
+              rFn
+            ).slice(0, 3);
             cands.forEach(c => { c.upgraded = true; });
             g.damageOutCombat(podHpLoss);
             const names = cands.map(c => CARDS[c.id].name + '+').join('、');
@@ -109,10 +121,24 @@ function generateRandomEvent(run, forcedId = null) {
           apply: (g) => { g.damageOutCombat(altarHpLoss); const r = g.grantRandomRelic(['uncommon', 'rare']); return `失去 ${altarHpLoss} HP，获得遗物【${r ? r.name : '星币补偿'}】！`; }
         },
         {
-          label: '献祭 75 星币，获得 2 瓶随机战术药剂',
+          label: (g) => {
+            const hasSozu = g.run.relics.some(r => r.id === 'boss_sozu');
+            const potFull = g.run.potions.every(p => p !== null);
+            if (hasSozu) return '献祭 75 星币，获得 2 瓶随机战术药剂（已持禁药封锁器，无法获取药水）';
+            if (potFull) return '献祭 75 星币，获得 2 瓶随机战术药剂（药剂槽已满，请先丢弃顶栏药剂）';
+            return '献祭 75 星币，获得 2 瓶随机战术药剂';
+          },
           tone: 'gold',
-          disabled: (g) => g.run.gold < 75,
-          apply: (g) => { g.run.gold -= 75; g.grantRandomPotion(); g.grantRandomPotion(); return '花费 75 星币，补给 2 瓶战术药剂！'; }
+          disabled: (g) => g.run.gold < 75 || g.run.relics.some(r => r.id === 'boss_sozu') || g.run.potions.every(p => p !== null),
+          apply: (g) => {
+            if (g.run.relics.some(r => r.id === 'boss_sozu')) return '受禁药封锁器限制，无法获取药剂（未扣除星币）。';
+            if (g.run.potions.every(p => p !== null)) return '药剂槽已满，无法装填药剂（未扣除星币）。';
+            g.run.gold -= 75;
+            const p1 = g.grantRandomPotion();
+            const p2 = g.grantRandomPotion();
+            const got = [p1, p2].filter(Boolean);
+            return `花费 75 星币，补给 ${got.length} 瓶战术药剂（${got.map(p => p.name).join('、')}）！`;
+          }
         },
         {
           label: '转身离去',
@@ -154,9 +180,10 @@ function generateRandomEvent(run, forcedId = null) {
           label: '逆向提炼通用卡（失去 6 HP，随机获得 1 张无色强力卡）',
           tone: 'risk',
           apply: (g) => {
+            const rFn = g.rng || baseRand;
             g.damageOutCombat(6);
             const pool = getColorlessPool();
-            const cid = pool[Math.floor(Math.random() * pool.length)];
+            const cid = pool[Math.floor(rFn() * pool.length)];
             g.addCardToDeck(cid, false);
             return `承受 6 HP 排异损伤，获得无色卡【${CARDS[cid].name}】！`;
           }
@@ -174,8 +201,9 @@ function generateRandomEvent(run, forcedId = null) {
           label: '强行破译（随机获得 1 张本职业稀有金卡 + 75 星币，但加入 1 张「诅咒·痛楚」）',
           tone: 'risk',
           apply: (g) => {
+            const rFn = g.rng || baseRand;
             const rares = getClassRewardPool(g.pilot.classId).rare;
-            const cid = rares[Math.floor(Math.random() * rares.length)];
+            const cid = rares[Math.floor(rFn() * rares.length)];
             g.addCardToDeck(cid, false);
             g.gainGold(75);
             g.addCardToDeck('cu_pain', false);
@@ -200,6 +228,7 @@ function generateRandomEvent(run, forcedId = null) {
           label: '恒星重铸（失去 10 HP，随机将 2 张基础牌蜕变为本职业非普通/稀有卡）',
           tone: 'risk',
           apply: (g) => {
+            const rFn = g.rng || baseRand;
             const basics = g.run.deck.filter(c => c.id.endsWith('_strike') || c.id.endsWith('_defend'));
             if (!basics.length) {
               g.gainGold(45);
@@ -207,13 +236,13 @@ function generateRandomEvent(run, forcedId = null) {
             }
             g.damageOutCombat(10);
             const pool = [...getClassRewardPool(g.pilot.classId).uncommon, ...getClassRewardPool(g.pilot.classId).rare];
-            const picks = basics.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+            const picks = shuffleWith(basics, rFn).slice(0, 2);
             const names = [];
             for (const b of picks) {
-              const idx = g.run.deck.indexOf(b);
-              const newId = pool[Math.floor(Math.random() * pool.length)];
-              g.run.deck[idx] = { uid: g.nextUid(), id: newId, upgraded: false };
-              names.push(CARDS[newId].name);
+              g.removeCardFromDeck(b.uid);
+              const newId = pool[Math.floor(rFn() * pool.length)];
+              const added = g.addCardToDeck(newId, false);
+              names.push(CARDS[newId].name + (added && added.upgraded ? '+' : ''));
             }
             return `承受 10 点灼伤，重铸获得：${names.join('、')}！`;
           }
@@ -247,7 +276,8 @@ function generateRandomEvent(run, forcedId = null) {
           label: '转动星际幸运轮盘！（随机触发 6 种命运之一）',
           tone: 'gold',
           apply: (g) => {
-            const roll = Math.floor(Math.random() * 6);
+            const rFn = g.rng || baseRand;
+            const roll = Math.floor(rFn() * 6);
             if (roll === 0) {
               g.gainGold(75);
               return '🎉 指针停在金库格！获得 75 星币！';
@@ -324,8 +354,9 @@ function generateRandomEvent(run, forcedId = null) {
           label: '浅层读取记忆（免费获得 1 张随机无色强力卡）',
           tone: 'safe',
           apply: (g) => {
+            const rFn = g.rng || baseRand;
             const pool = getColorlessPool();
-            const cid = pool[Math.floor(Math.random() * pool.length)];
+            const cid = pool[Math.floor(rFn() * pool.length)];
             g.addCardToDeck(cid, false);
             return `唤醒记忆，获得无色卡【${CARDS[cid].name}】！`;
           }
@@ -334,8 +365,9 @@ function generateRandomEvent(run, forcedId = null) {
           label: '深度共鸣同步（失去 8 HP，获得 2 张随机无色强力卡）',
           tone: 'good',
           apply: (g) => {
+            const rFn = g.rng || baseRand;
             g.damageOutCombat(8);
-            const pool = getColorlessPool().slice().sort(() => Math.random() - 0.5).slice(0, 2);
+            const pool = shuffleWith(getColorlessPool(), rFn).slice(0, 2);
             pool.forEach(cid => g.addCardToDeck(cid, false));
             return `承受 8 点神经灼伤，获得：${pool.map(cid => '【' + CARDS[cid].name + '】').join('、')}！`;
           }
@@ -344,8 +376,9 @@ function generateRandomEvent(run, forcedId = null) {
           label: '过载全量同步（失去 16 HP，获得 3 张随机无色强力卡）',
           tone: 'risk',
           apply: (g) => {
+            const rFn = g.rng || baseRand;
             g.damageOutCombat(16);
-            const pool = getColorlessPool().slice().sort(() => Math.random() - 0.5).slice(0, 3);
+            const pool = shuffleWith(getColorlessPool(), rFn).slice(0, 3);
             pool.forEach(cid => g.addCardToDeck(cid, false));
             return `承受 16 点过载伤害，获得：${pool.map(cid => '【' + CARDS[cid].name + '】').join('、')}！`;
           }
@@ -391,7 +424,7 @@ function generateRandomEvent(run, forcedId = null) {
   const seen = run.seenEvents || [];
   const avail = actEligible.filter(e => !seen.includes(e.id));
   const pickPool = avail.length ? avail : actEligible;
-  const chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
+  const chosen = pickPool[Math.floor(baseRand() * pickPool.length)];
   run.seenEvents = [...seen, chosen.id];
   return chosen;
 }

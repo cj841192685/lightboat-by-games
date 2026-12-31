@@ -1,16 +1,16 @@
 // 3 Full Acts of Slay the Spire-grade Enemies, Elites & 6 Iconic Bosses using official Thunder Fighter sprites
 
 const ENEMY_TEMPLATES = {
-  // ===== ACT 1 NORMALS =====
+  // ===== ACT 1 NORMALS (Tuned ~22% snappier for brisk 2-3 turn early clears) =====
   cultist: {
-    id:'cultist', name:'虚空信徒艇', sprite:'./assets/enemies/scout.png', hp:[46,52],
+    id:'cultist', name:'虚空信徒艇', sprite:'./assets/enemies/scout.png', spriteFilter:'hue-rotate(250deg) saturate(1.55) brightness(1.06)', hp:[35,40],
     nextIntent(e, turn) {
       if (turn === 1) return { type:'buff', label:'星海吟唱', desc:'每回合末永久 +3 火力！', fn: c => c.enemyGainStatus(e, 'ritual', 3) };
       return { type:'atk', dmg:6, label:'黑暗激光', fn: c => c.enemyAttack(e, 6) };
     }
   },
   jaw_worm: {
-    id:'jaw_worm', name:'重颚猎杀舰', sprite:'./assets/enemies/raider.png', hp:[42,46],
+    id:'jaw_worm', name:'重颚猎杀舰', sprite:'./assets/enemies/raider.png', hp:[32,36],
     nextIntent(e, turn) {
       if (turn === 1) return { type:'atk', dmg:11, label:'破甲咬合', fn: c => c.enemyAttack(e, 11) };
       const r = (turn + e.seed) % 3;
@@ -20,7 +20,7 @@ const ENEMY_TEMPLATES = {
     }
   },
   louse_a: {
-    id:'louse_a', name:'赤甲裂变机', sprite:'./assets/enemies/scout_b.png', hp:[15,19],
+    id:'louse_a', name:'赤甲裂变机', sprite:'./assets/enemies/scout_b.png', hp:[12,15],
     init(e) { e.status.curlUp = 5; },
     nextIntent(e, turn) {
       if (turn % 3 === 0) return { type:'buff', label:'火力蓄能', desc:'+3 火力', fn: c => c.enemyGainStatus(e,'str',3) };
@@ -28,7 +28,7 @@ const ENEMY_TEMPLATES = {
     }
   },
   louse_b: {
-    id:'louse_b', name:'苍甲干扰机', sprite:'./assets/enemies/scout.png', hp:[16,20],
+    id:'louse_b', name:'苍甲干扰机', sprite:'./assets/enemies/scout.png', spriteFilter:'hue-rotate(115deg) saturate(1.25) brightness(1.02)', hp:[13,16],
     init(e) { e.status.curlUp = 6; },
     nextIntent(e, turn) {
       if (turn % 2 === 0) return { type:'debuff', label:'干扰波', desc:'施加 2 层虚弱', fn: c => c.debuffPlayer('weak', 2) };
@@ -36,14 +36,14 @@ const ENEMY_TEMPLATES = {
     }
   },
   slime_m: {
-    id:'slime_m', name:'腐蚀星胶体', sprite:'./assets/enemies/raider_b.png', hp:[34,38],
+    id:'slime_m', name:'腐蚀星胶体', sprite:'./assets/enemies/raider_b.png', hp:[26,30],
     nextIntent(e, turn) {
-      if (turn % 2 === 1) return { type:'atk_debuff', dmg:8, label:'酸液喷射', desc:'8伤 + 1张虚空粘液', fn: c => { c.enemyAttack(e,8); c.addCardToDiscard('st_slimed'); } };
+      if (turn % 2 === 1) return { type:'atk_debuff', dmg:8, label:'酸液喷射', desc:'8伤 + 1张虚空粘液', fn: c => { c.enemyAttack(e,8); c.addCardToDiscard('st_slimed', e.uid); } };
       return { type:'debuff', label:'神经粘附', desc:'施加 1 虚弱 + 1 脆弱', fn: c => { c.debuffPlayer('weak',1); c.debuffPlayer('frail',1); } };
     }
   },
   looter: {
-    id:'looter', name:'星际掠夺艇', sprite:'./assets/enemies/striker.png', hp:[44,48],
+    id:'looter', name:'星际掠夺艇', sprite:'./assets/enemies/striker.png', hp:[34,38],
     nextIntent(e, turn) {
       if (turn <= 2) return { type:'atk', dmg:10, label:'劫掠齐射', desc:'10伤 并劫走 12 星币', fn: c => { c.enemyAttack(e,10); c.stealGold(e,12); } };
       if (turn === 3) return { type:'atk_blk', dmg:12, blk:6, label:'掩护重炮', fn: c => { c.enemyAttack(e,12); c.enemyGainBlock(e,6); } };
@@ -51,7 +51,7 @@ const ENEMY_TEMPLATES = {
     }
   },
   fungi_drone: {
-    id:'fungi_drone', name:'孢子电磁艇', sprite:'./assets/enemies/striker_b.png', hp:[24,28],
+    id:'fungi_drone', name:'孢子电磁艇', sprite:'./assets/enemies/striker_b.png', hp:[19,22],
     onDeath(e, c) { c.debuffPlayer('vuln', 2); c.log(`${e.name} 爆裂！你获得 2 层易伤！`); },
     nextIntent(e, turn) {
       if (turn % 2 === 0) return { type:'buff', label:'增殖蓄能', desc:'+3 火力', fn: c => c.enemyGainStatus(e,'str',3) };
@@ -79,13 +79,21 @@ const ENEMY_TEMPLATES = {
   },
   elite_lagavulin: {
     id:'elite_lagavulin', name:'休眠磁环堡垒 [精英]', sprite:'./assets/enemies/ring_elite.png', hp:[88,94], isElite:true,
-    init(e) { e.status.metallicize = 8; e.asleep = 3; },
-    onDamaged(e) { if (e.asleep > 0) { e.asleep = 0; e.status.metallicize = 0; } },
+    init(e) { e.status.metallicize = 8; e.block = (e.block || 0) + 8; e.asleep = 3; e.awakeTurn = 0; },
+    onDamaged(e, dmg, c) {
+      if (e.asleep > 0) {
+        e.asleep = 0;
+        e.status.metallicize = 0;
+        e.intent = { type:'sleep', label:'⚡ 警报惊醒！', desc:'已被伤害惊醒，金属化解除！下回合将发动磁能攻击！', fn: () => {} };
+        if (c && c.log) c.log(`${e.name} 被攻击惊醒！金属化护甲已解除！`);
+      }
+    },
     nextIntent(e, turn) {
       if (e.asleep > 0) {
         return { type:'sleep', label:`休眠充能 (${e.asleep})`, desc:'受到血量伤害或倒计时结束苏醒！', fn: () => { e.asleep--; if(e.asleep<=0) e.status.metallicize=0; } };
       }
-      if (turn % 3 === 0) return { type:'debuff', label:'虹吸力场', desc:'永久降低你 1 火力与 1 机动！', fn: c => { c.debuffPlayer('str', -1); c.debuffPlayer('dex', -1); } };
+      e.awakeTurn = (e.awakeTurn || 0) + 1;
+      if (e.awakeTurn % 3 === 0) return { type:'debuff', label:'虹吸力场', desc:'永久降低你 1 火力与 1 机动！', fn: c => { c.debuffPlayer('str', -1); c.debuffPlayer('dex', -1); } };
       return { type:'atk', dmg:14, label:'磁能重击', fn: c => c.enemyAttack(e, 14) };
     }
   },
@@ -391,6 +399,66 @@ const ENEMY_TEMPLATES = {
       if (turn % 3 === 2) return { type:'atk_debuff', dmg:16, label:'虚空侵蚀', desc:'16伤 + 洗入 2 张晕眩', fn: c => { c.enemyAttack(e,16); c.addCardToDiscard('st_dazed'); c.addCardToDiscard('st_dazed'); } };
       return { type:'atk', dmg:10, hits:3, label:'星海天罚', fn: c => { for(let i=0;i<3;i++) c.enemyAttack(e,10); } };
     }
+  },
+
+  // ===== ACT 4 HIDDEN CORE BOSS (SLAY THE SPIRE HEART-STYLE) =====
+  boss_spire_core: {
+    id:'boss_spire_core', name:'星海终焉核 [第4幕·隐藏终极]', sprite:'./assets/enemies/boss_morgan.png',
+    spriteFilter:'hue-rotate(-38deg) saturate(1.68) contrast(1.12)',
+    hp:[520,520], isBoss:true, isHeart:true,
+    init(e) {
+      e.invincibleCap = 180;
+      e.status.invincible = 180;
+      e.status.beatOfDeath = 1;
+      e.buffCount = 0;
+    },
+    nextIntent(e, turn) {
+      if (turn === 1) {
+        return {
+          type:'debuff', label:'⚠ 终焉威压',
+          desc:'施加 2 虚弱 + 2 脆弱 + 2 易伤，并向抽牌堆洗入灼伤/伤口/晕眩/粘液！',
+          fn: c => {
+            c.debuffPlayer('weak', 2);
+            c.debuffPlayer('frail', 2);
+            c.debuffPlayer('vuln', 2);
+            ['st_burn', 'st_wound', 'st_dazed', 'st_slimed'].forEach(cid => c.addCardToDrawRandom(cid));
+          }
+        };
+      }
+      const cyc = (turn - 2) % 3;
+      if (cyc === 0) {
+        return {
+          type:'atk', dmg:2, hits:12, label:'💥 星脉弹幕 2×12',
+          desc:'12 连发高频弹幕！极度考验护盾与虚弱压制！',
+          fn: c => { for (let i = 0; i < 12; i++) c.enemyAttack(e, 2); }
+        };
+      }
+      if (cyc === 1) {
+        return {
+          type:'atk', dmg:42, label:'☄️ 终焉湮灭炮',
+          desc:'42 点超高单发核爆炮击！务必叠满护盾或开启无实体！',
+          fn: c => c.enemyAttack(e, 42)
+        };
+      }
+      return {
+        type:'buff', label:'💓 终焉核心律动',
+        desc:'清除负火力，永久 +2 火力，并逐步强化护甲与心跳反伤！',
+        fn: c => {
+          e.buffCount = (e.buffCount || 0) + 1;
+          if ((e.status.str || 0) < 0) {
+            const cleared = -e.status.str;
+            e.status.str = 0;
+            if ((e.status.strBack || 0) > 0) {
+              e.status.strBack = Math.max(0, e.status.strBack - cleared);
+            }
+          }
+          c.enemyGainStatus(e, 'str', 2);
+          if (e.buffCount === 1) c.enemyGainStatus(e, 'artifact', 2);
+          else if (e.buffCount === 2) { e.status.beatOfDeath = (e.status.beatOfDeath || 1) + 1; c.log('💓 星海终焉核心跳加速！每次出牌反伤 +1！'); }
+          else if (e.buffCount >= 3) c.enemyGainStatus(e, 'str', 6);
+        }
+      };
+    }
   }
 };
 
@@ -401,6 +469,7 @@ const BOSS_INTEL = {
   boss_automaton: '自带 3 层人工制品，第 6 回合发动 40 伤超能毁灭炮后第 7 回合过热宕机；务必留好满额护盾！',
   boss_timeeater: '每打出 12 张牌强制结束回合且 Boss +2 火力，半血触发时间回溯清负面；高单卡质量优于高频杂耍！',
   boss_awakened: '一阶段每打能力牌永久 +2 火力，击破后二阶段星神觉醒满血复活！谨慎规划能力牌与爆发节奏！',
+  boss_spire_core: '隐藏终极首领！每回合受击上限 180 血，且你每打 1 张牌承受心跳反伤！交替释放 2×12 弹幕与 42 伤湮灭炮！',
 };
 
 const ENCOUNTERS = {
@@ -424,38 +493,47 @@ const ENCOUNTERS = {
   }
 };
 
-function spawnEncounterEnemies(act, kind, floor, asc, forcedGroup = null, hextechEnabled = false) {
+function createScaledEnemy(tid, idx, act, kind, asc, hextechEnabled = false, randFn = Math.random, isSummon = false) {
   const effAct = ((act - 1) % 3) + 1;
   const endlessLoop = Math.floor((act - 1) / 3);
+  const hxActMult = hextechEnabled ? (effAct === 1 ? 1.03 : effAct === 2 ? 1.08 : 1.12) : 1.0;
+  const hpMult = (1 + asc * 0.045 + endlessLoop * 0.45) * (kind === 'boss' && asc >= 4 ? 1.08 : 1) * hxActMult;
+  const tpl = ENEMY_TEMPLATES[tid];
+  const baseHp = tpl.hp[0] + Math.floor(randFn() * (tpl.hp[1] - tpl.hp[0] + 1));
+  const maxHp = Math.round(baseHp * hpMult);
+  const enemy = {
+    uid: `${tid}_${idx}_${Date.now()}_${Math.floor(randFn() * 1e6).toString(36)}`,
+    tid,
+    name: tpl.name,
+    sprite: tpl.sprite,
+    spriteFilter: tpl.spriteFilter || '',
+    hp: maxHp,
+    maxHp,
+    block: 0,
+    isElite: !!tpl.isElite,
+    isBoss: !!tpl.isBoss,
+    isHeart: !!tpl.isHeart,
+    isSummon: !!isSummon,
+    slotIndex: idx,
+    seed: Math.floor(randFn() * 99),
+    status: {},
+    intent: null,
+  };
+  if (asc >= 3 && (enemy.isElite || enemy.isBoss)) enemy.status.str = (enemy.status.str || 0) + 1;
+  if (asc >= 7 && !enemy.isElite && !enemy.isBoss) enemy.status.str = (enemy.status.str || 0) + 1;
+  if (asc >= 8 && enemy.isElite) enemy.block += 8;
+  if (asc >= 10 && enemy.isBoss) enemy.status.str = (enemy.status.str || 0) + 1;
+  if (endlessLoop > 0 && !enemy.isHeart) enemy.status.str = (enemy.status.str || 0) + endlessLoop * 2;
+  if (tpl.init) tpl.init(enemy);
+  if (enemy.isHeart && asc >= 5) enemy.status.beatOfDeath = 2;
+  return enemy;
+}
+
+function spawnEncounterEnemies(act, kind, floor, asc, forcedGroup = null, hextechEnabled = false, randFn = Math.random) {
+  const effAct = ((act - 1) % 3) + 1;
   const pool = ENCOUNTERS[effAct][kind] || ENCOUNTERS[1].normal;
   const group = (Array.isArray(forcedGroup) && forcedGroup.length)
     ? forcedGroup
-    : pool[Math.floor(Math.random() * pool.length)];
-  const hxActMult = hextechEnabled ? (effAct === 1 ? 1.03 : effAct === 2 ? 1.08 : 1.12) : 1.0;
-  const hpMult = (1 + asc * 0.045 + endlessLoop * 0.45) * (kind === 'boss' && asc >= 4 ? 1.08 : 1) * hxActMult;
-  return group.map((tid, idx) => {
-    const tpl = ENEMY_TEMPLATES[tid];
-    const baseHp = tpl.hp[0] + Math.floor(Math.random() * (tpl.hp[1] - tpl.hp[0] + 1));
-    const maxHp = Math.round(baseHp * hpMult);
-    const enemy = {
-      uid: `${tid}_${idx}_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
-      tid,
-      name: tpl.name,
-      sprite: tpl.sprite,
-      hp: maxHp,
-      maxHp,
-      block: 0,
-      isElite: !!tpl.isElite,
-      isBoss: !!tpl.isBoss,
-      slotIndex: idx,
-      seed: Math.floor(Math.random() * 99),
-      status: {},
-      intent: null,
-    };
-    if (asc >= 3 && (enemy.isElite || enemy.isBoss)) enemy.status.str = (enemy.status.str || 0) + 1;
-    if (asc >= 7 && !enemy.isElite && !enemy.isBoss) enemy.status.str = (enemy.status.str || 0) + 1;
-    if (endlessLoop > 0) enemy.status.str = (enemy.status.str || 0) + endlessLoop * 2;
-    if (tpl.init) tpl.init(enemy);
-    return enemy;
-  });
+    : pool[Math.floor(randFn() * pool.length)];
+  return group.map((tid, idx) => createScaledEnemy(tid, idx, act, kind, asc, hextechEnabled, randFn, false));
 }

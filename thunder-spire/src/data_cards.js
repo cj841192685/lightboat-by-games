@@ -26,8 +26,8 @@ const CARDS = {
   },
   sig_clark: {
     id:'sig_clark', name:'灰烬协议', cls:'ironclad', rarity:'special', type:'skill', target:'self', icon:'🔥',
-    cost:0, up:{ draw:3 },
-    desc:'选择消耗手牌 1 张牌，获得 +2 能量并抽 {m} 张牌。',
+    cost:0, exhaust:true, up:{ draw:3 },
+    desc:'选择消耗手牌 1 张牌，获得 +2 能量并抽 {m} 张牌。消耗。',
     m: u => u ? 3 : 2,
     fx: (ctx, u) => {
       ctx.pickHandCard('选择 1 张手牌消耗', (idx) => {
@@ -99,7 +99,8 @@ const CARDS = {
     desc:'生成 1 枚随机僚机，并向手牌加入 1 张本回合 0 费的随机星核牌。',
     fx: (ctx) => {
       const types = ['lightning', 'frost', 'dark'];
-      ctx.channelOrb(types[Math.floor(Math.random() * types.length)]);
+      const rFn = ctx.rng || Math.random;
+      ctx.channelOrb(types[Math.floor(rFn() * types.length)]);
       ctx.addRandomClassCardToHand('defect', true);
     }
   },
@@ -122,7 +123,7 @@ const CARDS = {
   sig_elena: {
     id:'sig_elena', name:'铃兰绽放', cls:'watcher', rarity:'special', type:'attack', target:'enemy', icon:'🌸',
     cost:1, dmg:8, up:{ dmg:11, m:6 },
-    desc:'造成 {dmg} 伤害，回复 {m} HP（溢出转双倍盾）。若已在「暴走」改为退出姿态并抽 1 张牌，否则进入「暴走」。',
+    desc:'造成 {dmg} 伤害，回复 {m} HP（溢出转等量护盾）。若已在「暴走」改为退出姿态并抽 1 张牌，否则进入「暴走」。',
     m: u => u ? 6 : 4,
     fx: (ctx, u) => {
       ctx.hitTarget(u ? 11 : 8);
@@ -158,7 +159,7 @@ const CARDS = {
   ic_twin:   { id:'ic_twin', name:'双联火炮', cls:'ironclad', rarity:'common', type:'attack', target:'enemy', icon:'⚔', cost:1, dmg:5, hits:2, up:{ dmg:7 }, desc:'造成 {dmg} × 2 次伤害。', fx:(c,u)=>{ c.hitTarget(u?7:5); c.hitTarget(u?7:5); } },
   ic_pommel: { id:'ic_pommel', name:'冲撞抽击', cls:'ironclad', rarity:'common', type:'attack', target:'enemy', icon:'💥', cost:1, dmg:9, up:{ dmg:10, m:2 }, m:u=>u?2:1, desc:'造成 {dmg} 伤害，抽 {m} 张牌。', fx:(c,u)=>{ c.hitTarget(u?10:9); c.draw(u?2:1); } },
   ic_shrug:  { id:'ic_shrug', name:'耸肩护甲', cls:'ironclad', rarity:'common', type:'skill', target:'self', icon:'🛡', cost:1, blk:8, up:{ blk:11 }, desc:'获得 {blk} 护盾，抽 1 张牌。', fx:(c,u)=>{ c.gainBlock(u?11:8); c.draw(1); } },
-  ic_flex:   { id:'ic_flex', name:'过载肌肉', cls:'ironclad', rarity:'common', type:'skill', target:'self', icon:'💪', cost:0, up:{ m:4 }, m:u=>u?4:2, desc:'本回合获得 +{m} 临时火力（回合末失效）。', fx:(c,u)=>{ const n=u?4:2; c.addPlayerStatus('str', n); c.addPlayerStatus('strDown', n); } },
+  ic_flex:   { id:'ic_flex', name:'过载肌肉', cls:'ironclad', rarity:'common', type:'skill', target:'self', icon:'💪', cost:0, up:{ m:4 }, m:u=>u?4:2, desc:'本回合获得 +{m} 临时火力（回合末失效）。', fx:(c,u)=>{ const n=u?4:2; c.addPlayerStatus('str', n); c.debuffPlayer('strDown', n); } },
   ic_heavy:  { id:'ic_heavy', name:'重刃歼灭', cls:'ironclad', rarity:'common', type:'attack', target:'enemy', icon:'🗡', cost:2, dmg:14, strMult:3, up:{ strMult:5 }, m:u=>u?5:3, desc:'造成 {dmg} 伤害。火力对此牌生效 {m} 倍！', fx:(c,u)=>c.hitTarget(14, { strMult: u?5:3 }) },
   ic_bodyslam:{ id:'ic_bodyslam', name:'全甲冲锋', cls:'ironclad', rarity:'common', type:'attack', target:'enemy', icon:'☄️', cost:1, up:{ cost:0 }, desc:'造成等同于你当前护盾值的伤害。', fx:(c)=>c.hitTarget(c.player.block, { isBodySlam:true }) },
   ic_truegrit:{ id:'ic_truegrit', name:'钢铁毅力', cls:'ironclad', rarity:'common', type:'skill', target:'self', icon:'🔥', cost:1, blk:7, up:{ blk:9 }, desc:'获得 {blk} 护盾，随机消耗 1 张手牌。', descUp:'获得 {blk} 护盾，<span class="val-up">自选</span>消耗 1 张手牌。', fx:(c,u)=>{ c.gainBlock(u?9:7); if(u){ c.pickHandCard('选择 1 张手牌消耗', idx=>{ if(idx>=0) c.exhaustFromHand(idx); }); } else { c.exhaustRandomHand(); } } },
@@ -170,7 +171,7 @@ const CARDS = {
   ic_entrench:{ id:'ic_entrench', name:'绝对巩固', cls:'ironclad', rarity:'uncommon', type:'skill', target:'self', icon:'🏰', cost:2, up:{ cost:1 }, desc:'使你当前的护盾值翻倍！', fx:(c)=>c.gainBlock(c.player.block, { raw:true }) },
   ic_carnage:{ id:'ic_carnage', name:'猩红毁灭', cls:'ironclad', rarity:'uncommon', type:'attack', target:'enemy', icon:'🩸', cost:2, dmg:20, ethereal:true, up:{ dmg:28 }, desc:'虚无。造成 {dmg} 点超高伤害。', fx:(c,u)=>c.hitTarget(u?28:20) },
   ic_shock:  { id:'ic_shock', name:'震荡脉冲', cls:'ironclad', rarity:'uncommon', type:'skill', target:'all', icon:'⚡', cost:2, exhaust:true, up:{ m:5 }, m:u=>u?5:3, desc:'对全体敌人施加 {m} 层虚弱与 {m} 层易伤。消耗。', fx:(c,u)=>{ const n=u?5:3; c.debuffAll('weak', n); c.debuffAll('vuln', n); } },
-  ic_battletrance:{ id:'ic_battletrance', name:'战斗狂热', cls:'ironclad', rarity:'uncommon', type:'skill', target:'self', icon:'👁', cost:0, up:{ m:4 }, m:u=>u?4:3, desc:'抽 {m} 张牌。本回合无法再通过卡牌抽牌。', fx:(c,u)=>{ c.draw(u?4:3); c.addPlayerStatus('noDraw', 1); } },
+  ic_battletrance:{ id:'ic_battletrance', name:'战斗狂热', cls:'ironclad', rarity:'uncommon', type:'skill', target:'self', icon:'👁', cost:0, up:{ m:4 }, m:u=>u?4:3, desc:'抽 {m} 张牌。本回合无法再通过卡牌抽牌。', fx:(c,u)=>{ c.draw(u?4:3); c.debuffPlayer('noDraw', 1); } },
   ic_demon:  { id:'ic_demon', name:'恶魔引擎', cls:'ironclad', rarity:'rare', type:'power', target:'self', icon:'😈', cost:3, up:{ m:3 }, m:u=>u?3:2, desc:'能力：每回合开始永久获得 +{m} 火力！', fx:(c,u)=>c.addPlayerStatus('demonForm', u?3:2) },
   ic_barricade:{ id:'ic_barricade', name:'星穹壁垒', cls:'ironclad', rarity:'rare', type:'power', target:'self', icon:'🧱', cost:3, up:{ cost:2 }, desc:'能力：护盾在回合开始时不再消失！', fx:(c)=>c.addPlayerStatus('barricade', 1) },
   ic_corrupt:{ id:'ic_corrupt', name:'过载腐化', cls:'ironclad', rarity:'rare', type:'power', target:'self', icon:'☠', cost:3, up:{ cost:2 }, desc:'能力：所有技能牌费用变为 0，打出后消耗！', fx:(c)=>c.addPlayerStatus('corruption', 1) },
@@ -203,14 +204,17 @@ const CARDS = {
   si_blur:   { id:'si_blur', name:'残影护膜', cls:'silent', rarity:'uncommon', type:'skill', target:'self', icon:'🌫', cost:1, blk:5, up:{ blk:8 }, desc:'获得 {blk} 护盾。下回合开始时护盾不会消失！', fx:(c,u)=>{ c.gainBlock(u?8:5); c.addPlayerStatus('blur', 1); } },
   si_backstab:{ id:'si_backstab', name:'暗影背刺', cls:'silent', rarity:'uncommon', type:'attack', target:'enemy', icon:'🗡', cost:0, dmg:11, innate:true, exhaust:true, up:{ dmg:15 }, desc:'固有。造成 {dmg} 伤害。消耗。', fx:(c,u)=>c.hitTarget(u?15:11) },
   si_bouncing:{ id:'si_bouncing', name:'弹跳毒瓶', cls:'silent', rarity:'uncommon', type:'skill', target:'all', icon:'🍾', cost:2, up:{ m:4 }, m:u=>u?4:3, desc:'随机 {m} 次对敌方施加 3 层腐蚀。', fx:(c,u)=>{ const n=u?4:3; for(let i=0;i<n;i++) c.debuffRandom('poison', 3); } },
-  si_finisher:{ id:'si_finisher', name:'终结连斩', cls:'silent', rarity:'uncommon', type:'attack', target:'enemy', icon:'⚡', cost:1, dmg:6, up:{ dmg:8 }, desc:'本回合每打出过 1 张攻击牌，便造成 1 次 {dmg} 伤害！', fx:(c,u)=>{ const n=Math.max(1, c.combat.attacksPlayedTurn); for(let i=0;i<n;i++) c.hitTarget(u?8:6); } },
+  si_finisher:{ id:'si_finisher', name:'终结连斩', cls:'silent', rarity:'uncommon', type:'attack', target:'enemy', icon:'⚡', cost:1, dmg:6, up:{ dmg:8 }, desc:'本回合此前每打出过 1 张攻击牌，便造成 1 次 {dmg} 伤害！', fx:(c,u)=>{ const n=c.combat.attacksPlayedTurn || 0; for(let i=0;i<n;i++) c.hitTarget(u?8:6); } },
   si_gamble: { id:'si_gamble', name:'精密赌博', cls:'silent', rarity:'uncommon', type:'skill', target:'self', icon:'🎲', cost:0, exhaust:true, up:{ exhaust:false }, desc:'弃掉所有其余手牌，并抽取等量的新牌。消耗。', descUp:'弃掉所有其余手牌，并抽取等量的新牌。<span class="val-up">（不再消耗）</span>', fx:(c)=>{ const n=c.discardAllHand(); if(n>0) c.draw(n); } },
+  si_reflex: { id:'si_reflex', name:'神经反射', cls:'silent', rarity:'uncommon', type:'skill', target:'self', icon:'⚡', cost:-1, unplayable:true, up:{ m:3 }, m:u=>u?3:2, desc:'不可打出。每当此牌从手牌被弃置时，立即抽 {m} 张牌！', onDiscard:(c,u)=>{ c.draw(u?3:2); c.log(`⚡ 神经反射触发！弃牌额外抽 ${u?3:2} 张牌！`); } },
+  si_tactician: { id:'si_tactician', name:'战术回流', cls:'silent', rarity:'uncommon', type:'skill', target:'self', icon:'🔋', cost:-1, unplayable:true, up:{ m:2 }, m:u=>u?2:1, desc:'不可打出。每当此牌从手牌被弃置时，立即获得 +{m} 点能量！', onDiscard:(c,u)=>{ c.gainEnergy(u?2:1); c.log(`🔋 战术回流触发！弃牌回能 +${u?2:1}⚡！`); } },
+  si_eviscerate: { id:'si_eviscerate', name:'影刃突袭', cls:'silent', rarity:'uncommon', type:'attack', target:'enemy', icon:'⚔', cost:3, dmg:7, hits:3, up:{ dmg:9 }, desc:'造成 {dmg} × 3 次伤害。本回合你每弃置 1 张牌，此牌费用 -1！', fx:(c,u)=>{ const d=u?9:7; c.hitTarget(d); c.hitTarget(d); c.hitTarget(d); } },
   si_terror: { id:'si_terror', name:'致命锁定', cls:'silent', rarity:'uncommon', type:'skill', target:'enemy', icon:'🎯', cost:1, exhaust:true, up:{ cost:0 }, desc:'对目标施加 99 层易伤！消耗。', fx:(c)=>c.debuffTarget('vuln', 99) },
   si_adren:  { id:'si_adren', name:'肾上腺素', cls:'silent', rarity:'rare', type:'skill', target:'self', icon:'💉', cost:0, exhaust:true, up:{ m:2 }, m:u=>u?2:1, desc:'获得 +{m} 能量并抽 2 张牌。消耗。', fx:(c,u)=>{ c.gainEnergy(u?2:1); c.draw(2); } },
   si_afterimg:{ id:'si_afterimg', name:'量子残影', cls:'silent', rarity:'rare', type:'power', target:'self', icon:'👻', cost:1, up:{ innate:true }, desc:'能力：每打出任意 1 张牌，获得 1 点护盾！', descUp:'<span class="val-up">固有。</span>能力：每打出任意 1 张牌，获得 1 点护盾！', fx:(c)=>c.addPlayerStatus('afterImage', 1) },
   si_thousand:{ id:'si_thousand', name:'千刃风暴', cls:'silent', rarity:'rare', type:'power', target:'self', icon:'🌪', cost:2, up:{ m:2 }, m:u=>u?2:1, desc:'能力：每当你打出任意 1 张牌，对全体敌人造成 {m} 点伤害！', fx:(c,u)=>c.addPlayerStatus('thousandCuts', u?2:1) },
   si_corpse: { id:'si_corpse', name:'尸爆病毒', cls:'silent', rarity:'rare', type:'skill', target:'enemy', icon:'💥', cost:2, up:{ m:9 }, m:u=>u?9:6, desc:'施加 {m} 层腐蚀。目标阵亡时对全体敌人造成等同其最大生命值的爆炸伤害！', fx:(c,u)=>{ c.debuffTarget('poison', u?9:6); if(c.target) c.target.status.corpse = (c.target.status.corpse||0)+1; } },
-  si_wraith: { id:'si_wraith', name:'幽魂相位', cls:'silent', rarity:'rare', type:'power', target:'self', icon:'👁️', cost:3, ethereal:true, up:{ m:3, ethereal:false }, m:u=>u?3:2, desc:'虚无。获得 {m} 层无实体（一切伤害降为 1）！每回合末 -1 机动。', descUp:'获得 {m} 层无实体（一切伤害降为 1）！每回合末 -1 机动。<span class="val-up">（不再虚无）</span>', fx:(c,u)=>{ c.addPlayerStatus('intangible', u?3:2); c.addPlayerStatus('wraithDown', 1); } },
+  si_wraith: { id:'si_wraith', name:'幽魂相位', cls:'silent', rarity:'rare', type:'power', target:'self', icon:'👁️', cost:3, ethereal:true, up:{ m:3, ethereal:false }, m:u=>u?3:2, desc:'虚无。获得 {m} 层无实体（一切伤害降为 1）！每回合末 -1 机动。', descUp:'获得 {m} 层无实体（一切伤害降为 1）！每回合末 -1 机动。<span class="val-up">（不再虚无）</span>', fx:(c,u)=>{ c.addPlayerStatus('intangible', u?3:2); c.debuffPlayer('wraithDown', 1); } },
   si_glass:  { id:'si_glass', name:'星晶刃', cls:'silent', rarity:'rare', type:'attack', target:'enemy', icon:'💎', cost:1, dmg:8, hits:2, up:{ dmg:12 }, desc:'造成 {dmg} × 2 次伤害（本场每打出一次基础伤害 -2）。', fx:(c,u,x,inst)=>{ const base=(u?12:8)-(inst.decay||0); const d=Math.max(2,base); c.hitTarget(d); c.hitTarget(d); inst.decay=(inst.decay||0)+2; } },
 
   // =========================================================================
@@ -239,11 +243,11 @@ const CARDS = {
   df_loop:   { id:'df_loop', name:'矩阵环路', cls:'defect', rarity:'uncommon', type:'power', target:'self', icon:'🔁', cost:1, up:{ m:2 }, m:u=>u?2:1, desc:'能力：每回合开始，最前方的僚机额外触发 {m} 次被动！', fx:(c,u)=>c.addPlayerStatus('loop', u?2:1) },
   df_skim:   { id:'df_skim', name:'高速扫描', cls:'defect', rarity:'uncommon', type:'skill', target:'self', icon:'📡', cost:1, up:{ m:4 }, m:u=>u?4:3, desc:'抽 {m} 张牌。', fx:(c,u)=>c.draw(u?4:3) },
   df_electro:{ id:'df_electro', name:'电磁过载', cls:'defect', rarity:'rare', type:'power', target:'self', icon:'⛈', cost:2, up:{ m:3 }, m:u=>u?3:2, desc:'能力：闪电僚机改为攻击全体敌人！并生成 {m} 枚闪电僚机。', fx:(c,u)=>{ c.addPlayerStatus('electro', 1); for(let i=0;i<(u?3:2);i++) c.channelOrb('lightning'); } },
-  df_biased: { id:'df_biased', name:'认知偏差', cls:'defect', rarity:'rare', type:'power', target:'self', icon:'🧠', cost:1, up:{ m:5 }, m:u=>u?5:4, desc:'能力：立即获得 +{m} 聚焦！但每回合开始失去 1 点聚焦。', fx:(c,u)=>{ c.addPlayerStatus('focus', u?5:4); c.addPlayerStatus('bias', 1); } },
+  df_biased: { id:'df_biased', name:'认知偏差', cls:'defect', rarity:'rare', type:'power', target:'self', icon:'🧠', cost:1, up:{ m:5 }, m:u=>u?5:4, desc:'能力：立即获得 +{m} 聚焦！但每回合开始失去 1 点聚焦。', fx:(c,u)=>{ c.addPlayerStatus('focus', u?5:4); c.debuffPlayer('bias', 1); } },
   df_echo:   { id:'df_echo', name:'回响形态', cls:'defect', rarity:'rare', type:'power', target:'self', icon:'🪞', cost:3, ethereal:true, up:{ ethereal:false }, desc:'虚无。能力：每回合打出的第 1 张牌自动打出 2 次！', descUp:'能力：每回合打出的第 1 张牌自动打出 2 次！<span class="val-up">（不再虚无）</span>', fx:(c)=>c.addPlayerStatus('echoForm', 1) },
   df_buffer: { id:'df_buffer', name:'相位缓冲', cls:'defect', rarity:'rare', type:'power', target:'self', icon:'🫧', cost:2, up:{ m:2 }, m:u=>u?2:1, desc:'能力：完全免疫接下来 {m} 次生命值损失！', fx:(c,u)=>c.addPlayerStatus('buffer', u?2:1) },
   df_allforone:{ id:'df_allforone', name:'全面重启', cls:'defect', rarity:'rare', type:'attack', target:'enemy', icon:'♻', cost:2, dmg:10, up:{ dmg:14 }, desc:'造成 {dmg} 伤害，将弃牌堆中所有 0 费牌全部取回手牌！', fx:(c,u)=>{ c.hitTarget(u?14:10); c.retrieveAllZeroCost(); } },
-  df_hyper:  { id:'df_hyper', name:'超能毁灭光束', cls:'defect', rarity:'rare', type:'attack', target:'all', icon:'☄️', cost:2, dmg:26, up:{ dmg:34 }, desc:'对全体敌人造成 {dmg} 点巨额伤害！失去 3 点聚焦。', fx:(c,u)=>{ c.hitAll(u?34:26); c.addPlayerStatus('focus', -3); } },
+  df_hyper:  { id:'df_hyper', name:'超能毁灭光束', cls:'defect', rarity:'rare', type:'attack', target:'all', icon:'☄️', cost:2, dmg:26, up:{ dmg:34 }, desc:'对全体敌人造成 {dmg} 点巨额伤害！失去 3 点聚焦。', fx:(c,u)=>{ c.hitAll(u?34:26); c.debuffPlayer('focus', -3); } },
   df_seek:   { id:'df_seek', name:'量子检索', cls:'defect', rarity:'rare', type:'skill', target:'self', icon:'🔍', cost:0, exhaust:true, up:{ m:2 }, m:u=>u?2:1, desc:'从抽牌堆任选 {m} 张牌直接加入手牌！消耗。', fx:(c,u)=>{ c.pickDrawCards(u?2:1, '从抽牌堆检索入手', idxs=>idxs.forEach(i=>c.retrieveFromDraw(i))); } },
 
   // =========================================================================
@@ -273,7 +277,7 @@ const CARDS = {
   wt_worship:{ id:'wt_worship', name:'威慑宣言', cls:'watcher', rarity:'uncommon', type:'skill', target:'self', icon:'📡', cost:2, up:{ retain:true, m:6 }, m:u=>u?6:5, desc:'获得 {m} 点威慑值（满 10 自动进入 3 倍伤执剑神性！）。', descUp:'<span class="val-up">保留。</span>获得 {m} 点威慑值（满 10 自动进入 3 倍伤执剑神性！）。', fx:(c,u)=>c.gainMantra(u?6:5) },
   wt_windmill:{ id:'wt_windmill', name:'蓄力风车斩', cls:'watcher', rarity:'uncommon', type:'attack', target:'enemy', icon:'🗡', cost:2, dmg:10, retain:true, up:{ dmg:14, m:6 }, m:u=>u?6:4, desc:'保留。造成 {dmg} 伤害。每在手中保留 1 回合伤害 +{m}！', fx:(c,u,x,inst)=>c.hitTarget((u?14:10) + (inst.retainBonus||0)) },
   wt_talkhand:{ id:'wt_talkhand', name:'印记回响', cls:'watcher', rarity:'uncommon', type:'attack', target:'enemy', icon:'✋', cost:1, dmg:5, exhaust:true, up:{ dmg:7, m:3 }, m:u=>u?3:2, desc:'造成 {dmg} 伤害。此后每次攻击该敌人，你获得 {m} 护盾！消耗。', fx:(c,u)=>{ c.hitTarget(u?7:5); if(c.target) c.target.status.blockReturn=(c.target.status.blockReturn||0)+(u?3:2); } },
-  wt_ragnarok:{ id:'wt_ragnarok', name:'诸神黄昏', cls:'watcher', rarity:'rare', type:'attack', target:'all', icon:'☄️', cost:3, dmg:5, hits:5, up:{ dmg:6, hits:6 }, m:u=>u?6:5, desc:'对随机敌人连续降下 {m} 次 {dmg} 点天罚伤害！', fx:(c,u)=>{ const h=u?6:5, d=u?6:5; for(let i=0;i<h;i++) c.hitRandom(d); } },
+  wt_ragnarok:{ id:'wt_ragnarok', name:'诸神黄昏', cls:'watcher', rarity:'rare', type:'attack', target:'all', isRandomTarget:true, icon:'☄️', cost:3, dmg:5, hits:5, up:{ dmg:6, hits:6 }, m:u=>u?6:5, desc:'对随机敌人连续降下 {m} 次 {dmg} 点天罚伤害！', fx:(c,u)=>{ const h=u?6:5, d=u?6:5; for(let i=0;i<h;i++) c.hitRandom(d); } },
   wt_vault:  { id:'wt_vault', name:'跃迁穹顶', cls:'watcher', rarity:'rare', type:'skill', target:'self', icon:'⏭', cost:3, exhaust:true, up:{ cost:2 }, desc:'立即结束本回合，跳过敌人行动并立刻开始你的额外新回合！！消耗。', fx:(c)=>{ c.combat.vaultExtraTurn = true; } },
   wt_devotion:{ id:'wt_devotion', name:'面壁执念', cls:'watcher', rarity:'rare', type:'power', target:'self', icon:'🌠', cost:1, up:{ m:3 }, m:u=>u?3:2, desc:'能力：每回合开始自动获得 {m} 点威慑值！', fx:(c,u)=>c.addPlayerStatus('devotion', u?3:2) },
   wt_scrawl: { id:'wt_scrawl', name:'星图疾书', cls:'watcher', rarity:'rare', type:'skill', target:'self', icon:'📜', cost:1, exhaust:true, up:{ cost:0 }, desc:'抽牌直到手牌达到上限（10 张）！消耗。', fx:(c)=>{ const need = Math.max(0, 10 - c.combat.hand.length); if(need>0) c.draw(need); } },
@@ -292,6 +296,7 @@ const CARDS = {
   cl_greed:  { id:'cl_greed', name:'黄金之手', cls:'colorless', rarity:'rare', type:'attack', target:'enemy', icon:'💎', cost:2, dmg:20, up:{ dmg:25, m:25 }, m:u=>u?25:20, desc:'造成 {dmg} 伤害。若击杀敌人，获得 {m} 星币！', fx:(c,u)=>{ if(c.hitTarget(u?25:20)) c.gainGold(u?25:20); } },
   cl_madness:{ id:'cl_madness', name:'超频狂想', cls:'colorless', rarity:'uncommon', type:'skill', target:'self', icon:'🌀', cost:1, exhaust:true, up:{ cost:0 }, desc:'随机令手牌中 1 张费用 >0 的牌本场战斗费用变为 0！消耗。', fx:(c)=>c.makeRandomHandZeroCost() },
   cl_apparition:{ id:'cl_apparition', name:'幽灵投影', cls:'colorless', rarity:'special', type:'skill', target:'self', icon:'👻', cost:1, ethereal:true, exhaust:true, up:{ ethereal:false }, desc:'虚无。获得 1 层无实体（本回合一切伤害降为 1）。消耗。', descUp:'获得 1 层无实体（本回合一切伤害降为 1）。消耗。<span class="val-up">（不再虚无）</span>', fx:(c)=>c.addPlayerStatus('intangible', 1) },
+  tf_smart_bomb:{ id:'tf_smart_bomb', name:'雷霆爆弹', cls:'colorless', rarity:'special', type:'attack', target:'all', icon:'💣', cost:0, dmg:24, exhaust:true, up:{ dmg:32 }, desc:'清除敌方全体护盾，对全体敌机造成 {dmg} 伤害并施加 2 层虚弱。消耗。', fx:(c,u)=>{ c.aliveEnemies().forEach(e=>{ e.block = 0; }); c.hitAll(u?32:24); c.debuffAll('weak', 2); } },
 
   // =========================================================================
   // 🔥 STATUS & CURSE CARDS
@@ -316,9 +321,44 @@ function getCardCost(inst, combat) {
   if (def.cost === 'X') return combat ? combat.energy : 0;
   if (inst.tempZero || inst.combatZero) return 0;
   if (combat && combat.playerStatus?.corruption > 0 && def.type === 'skill') return 0;
-  if (typeof inst.sneckoCost === 'number') return inst.sneckoCost;
-  if (inst.upgraded && def.up && def.up.cost !== undefined) return def.up.cost;
-  return def.cost;
+  let c;
+  if (typeof inst.sneckoCost === 'number') c = inst.sneckoCost;
+  else if (inst.upgraded && def.up && def.up.cost !== undefined) c = def.up.cost;
+  else c = def.cost;
+  if (combat && combat.aceFormationActive && inst.id.startsWith('sig_')) {
+    c = Math.max(0, c - 1);
+  }
+  if (combat && inst.id === 'si_eviscerate' && combat.discardsThisTurn > 0) {
+    c = Math.max(0, c - combat.discardsThisTurn);
+  }
+  return c;
+}
+
+const HIGH_RISK_CARDS = new Set([
+  'ic_offering', 'wt_blasphemy', 'ic_fiend', 'ic_corrupt', 'df_hyper', 'df_biased', 'si_wraith'
+]);
+
+function getCardArchetypeTag(id) {
+  const def = CARDS[id];
+  if (!def) return { label: '✦ 战术', cls: 'tag-gen' };
+  if (id.startsWith('sig_')) return { label: '👑 王牌', cls: 'tag-ace' };
+  if (['ic_inflame','ic_flex','ic_heavy','ic_demon','ic_limit','ic_twin','ic_whirl','ic_carnage'].includes(id)) return { label: '🔥 力量', cls: 'tag-str' };
+  if (['ic_bodyslam','ic_entrench','ic_barricade','ic_metal','ic_shrug','ic_defend','si_blur','si_legsweep','si_footwork','df_glacier','wt_protect','wt_fortress'].includes(id)) return { label: '🛡 壁垒', cls: 'tag-blk' };
+  if (['ic_truegrit','ic_fnp','ic_embrace','ic_corrupt','ic_fiend','ic_offering','ic_feed'].includes(id)) return { label: '🌑 消耗', cls: 'tag-exh' };
+  if (['si_deadly','si_fumes','si_catalyst','si_bouncing','si_corpse'].includes(id)) return { label: '☠ 腐蚀', cls: 'tag-poi' };
+  if (['si_bladedance','si_cloak','si_accuracy','si_finisher','si_afterimg','si_thousand','si_backstab','si_daggerspray','si_shiv'].includes(id)) return { label: '🗡 飞刃', cls: 'tag-shv' };
+  if (['si_acrobat','si_prep','si_daggerthrow','si_gamble','si_survivor','si_reflex','si_tactician','si_eviscerate'].includes(id)) return { label: '🔄 弃牌', cls: 'tag-dis' };
+  if (def.cls === 'defect') {
+    if (['df_claw','df_beam','df_allforone','df_turbo','df_skim','df_seek','df_holo'].includes(id)) return { label: '⚡ 超频', cls: 'tag-orb' };
+    return { label: '💠 僚机', cls: 'tag-orb' };
+  }
+  if (def.cls === 'watcher') {
+    if (['wt_prostrate','wt_worship','wt_devotion','wt_blasphemy'].includes(id)) return { label: '👑 神性', cls: 'tag-sta' };
+    return { label: '☯ 姿态', cls: 'tag-sta' };
+  }
+  if (def.cls === 'ironclad') return { label: '🔥 铁壁', cls: 'tag-str' };
+  if (def.cls === 'silent') return { label: '🗡 幽影', cls: 'tag-shv' };
+  return { label: '✨ 通用', cls: 'tag-gen' };
 }
 
 function getClassRewardPool(cls) {

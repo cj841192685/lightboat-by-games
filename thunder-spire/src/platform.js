@@ -20,6 +20,8 @@ const PlatformSDK = (() => {
     { key: 'ascension_master', title: '星穹登神者', desc: '通关进阶模式（A1+）或闯入无尽星渊第 35 层', tier: 'platinum', icon: 'crown' },
     { key: 'hextech_awakening', title: '海克斯觉醒', desc: '在海克斯科技模式中单局集齐 3 枚海克斯强化', tier: 'silver', icon: 'zap' },
     { key: 'prismatic_overlord', title: '棱彩超频主宰', desc: '携带棱彩海克斯击败至少 1 名位面首领', tier: 'gold', icon: 'sparkles' },
+    { key: 'spire_heart_slayer', title: '终焉核粉碎者', desc: '击败第 4 幕隐藏终极首领「星海终焉核」，达成真结局！', tier: 'platinum', icon: 'crown' },
+    { key: 'daily_challenger', title: '每日星海先锋', desc: '完成一次每日固定种子挑战并结算成绩', tier: 'silver', icon: 'calendar' },
   ];
 
   const BOARD_DEFS = [
@@ -188,8 +190,9 @@ const PlatformSDK = (() => {
     return isNew;
   }
 
-  async function submitRunResults({ score, floor, ascension, won, elapsedMs, pilotName, pilotId, deckSize, endless }) {
-    const summaryMain = `${pilotName} · ${won ? '通关' : '第' + floor + '层'} · A${ascension}`;
+  async function submitRunResults({ score, floor, ascension, won, elapsedMs, pilotName, pilotId, deckSize, endless, isDaily, dailyDate, dailyMutatorName, heartCleared }) {
+    const tagExtra = heartCleared ? ' · 真结局' : isDaily ? ` · 每日(${dailyDate || ''})` : '';
+    const summaryMain = `${pilotName} · ${won ? '通关' : '第' + floor + '层'} · A${ascension}${tagExtra}`;
     // 1. Backward-compatible main board submission
     try {
       window.parent.postMessage({
@@ -219,8 +222,8 @@ const PlatformSDK = (() => {
         boardKey: 'daily',
         score: Math.round(score),
         secondaryScore: floor,
-        summary: summaryMain,
-        meta: { pilotId, pilotName, ascension, floor },
+        summary: isDaily ? `[每日挑战] ${pilotName} · ${dailyMutatorName || ''} · ${won ? '通关' : '第' + floor + '层'}` : summaryMain,
+        meta: { pilotId, pilotName, ascension, floor, isDaily: !!isDaily, dailyDate: dailyDate || null, heartCleared: !!heartCleared },
         boardTitle: '今日巅峰榜',
         scoreMode: 'high_score',
         scoreUnit: '分',
@@ -240,7 +243,7 @@ const PlatformSDK = (() => {
           resetPeriod: 'none',
         }).catch(() => {}));
 
-        if (!endless && elapsedMs > 5000) {
+        if (!endless && !heartCleared && elapsedMs > 5000) {
           tasks.push(lb.submit({
             boardKey: 'speedrun',
             durationMs: Math.round(elapsedMs),
@@ -294,25 +297,49 @@ const PlatformSDK = (() => {
     submitRunResults,
     fetchLeaderboard,
     saveActiveRun(runSnapshot) {
-      meta.activeRun = runSnapshot ? { ...runSnapshot, savedAt: Date.now() } : null;
+      meta.activeRun = runSnapshot ? { ...JSON.parse(JSON.stringify(runSnapshot)), savedAt: Date.now() } : null;
       scheduleCloudSave(runSnapshot ? `${runSnapshot.pilotName} · 第${runSnapshot.floor}层 · HP ${runSnapshot.hp}/${runSnapshot.maxHp}` : undefined);
     },
     recordFinishedRun(rec) {
-      meta.totalRuns = (meta.totalRuns || 0) + 1;
+      const recent = meta.recentRuns || [];
+      const existingIdx = rec.runId ? recent.findIndex(r => r && r.runId === rec.runId) : -1;
+      const alreadyRecorded = existingIdx >= 0 || !!rec.alreadyRecorded;
+      const prevWon = existingIdx >= 0 ? !!recent[existingIdx].won : !!rec.alreadyRecordedWon;
+      if (!alreadyRecorded) {
+        meta.totalRuns = (meta.totalRuns || 0) + 1;
+      }
       if (rec.score > (meta.bestScore || 0)) meta.bestScore = rec.score;
       if (rec.floor > (meta.bestFloor || 0)) meta.bestFloor = rec.floor;
       if (rec.won) {
-        meta.totalWins = (meta.totalWins || 0) + 1;
+        if (!prevWon) {
+          meta.totalWins = (meta.totalWins || 0) + 1;
+        }
         if (rec.ascension >= (meta.maxAscUnlocked || 0) && meta.maxAscUnlocked < 10) {
           meta.maxAscUnlocked = rec.ascension + 1;
         }
         if (rec.ascension > (meta.bestAscension || 0)) meta.bestAscension = rec.ascension;
         const sec = Math.round((rec.elapsedMs || 0) / 1000);
-        if (sec > 0 && (!meta.bestSpeedSec || sec < meta.bestSpeedSec)) meta.bestSpeedSec = sec;
+        if (!rec.endless && !rec.heartCleared && sec > 0 && (!meta.bestSpeedSec || sec < meta.bestSpeedSec)) meta.bestSpeedSec = sec;
         meta.clearedPilots[rec.pilotId] = Math.max(meta.clearedPilots[rec.pilotId] || 0, rec.ascension + 1);
         meta.clearedClasses[rec.classId] = true;
       }
-      meta.recentRuns = [rec, ...(meta.recentRuns || [])].slice(0, 12);
+      const cleanRec = { ...rec };
+      delete cleanRec.alreadyRecorded;
+      delete cleanRec.alreadyRecordedWon;
+      let nextRec = cleanRec;
+      if (existingIdx >= 0) {
+        const prev = recent[existingIdx];
+        nextRec = {
+          ...prev,
+          ...cleanRec,
+          won: !!(prev.won || cleanRec.won),
+          heartCleared: !!(prev.heartCleared || cleanRec.heartCleared),
+          score: Math.max(prev.score || 0, cleanRec.score || 0),
+          floor: Math.max(prev.floor || 0, cleanRec.floor || 0),
+        };
+        recent.splice(existingIdx, 1);
+      }
+      meta.recentRuns = [nextRec, ...recent].slice(0, 12);
       meta.activeRun = null;
       scheduleCloudSave();
     }
