@@ -2,6 +2,10 @@
 
 const DETAIL_MODE_STORAGE_KEY = 'thunder_cw_detail_mode_v1';
 
+function stripStagePrefix(name) {
+  return String(name || '').replace(/^(?:🎁|📦|⚔️?|👑)\s*/u, '');
+}
+
 class ThunderCurrencyWars {
   constructor() {
     this.uidSeq = 1;
@@ -14,6 +18,15 @@ class ThunderCurrencyWars {
     }
     this.showAllSynergies = false;
     this.inspectorExpanded = false;
+    this._hudSupKey = '';
+    this._hudDpsKey = '';
+    this._hudDpsNodes = new Map();
+    this.shopRollSeq = 0;
+    this._lastRenderedShopRollSeq = -1;
+    this.hypeTimer = null;
+    this.undoSellState = null;
+    this.undoSellInterval = null;
+    this.promoAnimTimer = null;
     this.combat = new CombatEngine(document.getElementById('battleCanvas'), {
       onHudUpdate: (snap) => this.renderCombatHud(snap),
       onPauseChange: (paused, source) => {
@@ -25,7 +38,7 @@ class ThunderCurrencyWars {
         }
         this.syncPauseBtn(paused);
       },
-      onManualChange: (isManual) => this.updateCombatPilotHint(isManual),
+      onManualChange: (isManual, aceCrit, shiftPrec) => this.updateCombatPilotHint(isManual, aceCrit, shiftPrec),
       onOverdrive: () => {
         Platform.unlockAchievements('overdrive_storm');
       },
@@ -55,11 +68,13 @@ class ThunderCurrencyWars {
     Platform.loadLocalRunCheckpoint();
     this.refreshProfileDisplays();
     this.refreshStartResumeButton();
+    this.renderTopBar();
 
     await Platform.initCloud();
     await Platform.loadRunCheckpoint();
     this.refreshProfileDisplays();
     this.refreshStartResumeButton();
+    this.renderTopBar();
   }
 
   refreshProfileDisplays() {
@@ -71,7 +86,12 @@ class ThunderCurrencyWars {
     }
     const startDiff = document.getElementById('startDiffPreview');
     if (startDiff) {
-      startDiff.textContent = `位面Ⅲ倍率：血量 ×${rank.hpMult} · 火力 ×${rank.dmgMult} · 射速 ×${rank.rateMult || 1}`;
+      const p3 = PLANE_DIFF[3] || { hpMult: 1.85, dmgMult: 2.0, rateMult: 1.2 };
+      const eff3 = getEffectiveRankMults(rank, 3);
+      const combHp = (p3.hpMult * eff3.hpMult).toFixed(2);
+      const combDmg = (p3.dmgMult * eff3.dmgMult).toFixed(2);
+      const combRate = (p3.rateMult * eff3.rateMult).toFixed(2);
+      startDiff.textContent = `位面Ⅲ总倍率：血量 ×${combHp} · 火力 ×${combDmg} · 射速 ×${combRate}`;
     }
     const menuRankText = document.getElementById('menuRankText');
     if (menuRankText) {
@@ -113,7 +133,7 @@ class ThunderCurrencyWars {
     const sw = document.getElementById('menuMuteSwitch');
     const isOn = !SFX.muted;
     if (lbl) {
-      lbl.textContent = isOn ? '🔊 音效：开' : '🔇 音效：关';
+      lbl.textContent = isOn ? '🔊 音效与BGM：开' : '🔇 音效与BGM：关';
     }
     if (sw) {
       sw.textContent = isOn ? '开' : '关';
@@ -134,7 +154,7 @@ class ThunderCurrencyWars {
     this.envRerollsLeft = 1;
     this.envDraftChoices = null;
 
-    this.stageIdx = 0; // 0..29
+    this.stageIdx = 0; // 0..17 (Golden 18 stages!)
     this.maxCmdHp = ECON.startCommanderHp;
     this.cmdHp = this.maxCmdHp;
     this.gold = ECON.startGold;
@@ -151,15 +171,27 @@ class ThunderCurrencyWars {
     this.totalGoldEarned = 0;
     this.suppliesClaimed = 0;
     this.totalGraze = 0;
+    this.totalAceGraze = 0;
     this.lastRoundGraze = 0;
+    this.missedInterestCount = 0;
+    this.lastFailReason = null;
+    this.lastBossRemainPct = 0;
+    this.lastBossName = '';
     this.totalDamageMap = {};
+    this.seenFiveCostDefs = new Set();
+    this.seenMaxSynergies = new Set();
+    this.justMergedUid = null;
+    this.justMergedAt = 0;
+    this.onboardingBubbleStage = 'off'; // 'buy_2star' | 'launch_1_1' | 'off'
     this.runInitialized = false;
     this.pendingStrategyChoice = false;
     this.pendingStrategyPicks = null;
+    this.pendingLossAirdrop = false;
     if (this.runSaveDebounceTimer) {
       clearTimeout(this.runSaveDebounceTimer);
       this.runSaveDebounceTimer = null;
     }
+    this.clearUndoSell();
 
     this.front = [null, null, null, null];
     this.back = [null, null, null, null, null, null];
@@ -169,6 +201,9 @@ class ThunderCurrencyWars {
     this.shopLocked = false;
     this.strategies = [];
     this.activeEncounterTier = null;
+    this.activeEncounterAffix = null;
+    this.cachedEncounterAffixes = null;
+    this.cachedEncounterStageId = null;
     this.cachedSupplyBundles = null;
     this.cachedSupplyStageId = null;
     this.stageHistory = {};
@@ -178,6 +213,7 @@ class ThunderCurrencyWars {
       dmg: 0, rate: 0, shield: 0, critRate: 0, critDmg: 0,
       odDur: 0, backAmp: 0, frontAmp: 0, winGold: 0,
       extraBomb: 0, bombDmg: 0, xpRebate: 0, goldDrop: 0, fullMagnet: false,
+      lastStand: false, goblinVault: false, noInterest: false, rerollCost1: false, lowCostOverclock: false,
     };
 
     this.selectedSlot = null; // { zone: 'front'|'back'|'bench', idx }
@@ -216,29 +252,50 @@ class ThunderCurrencyWars {
   }
 
   startNewRun(forceTutorial = false) {
+    if (this.combat) {
+      this.combat.stop();
+    }
+    this.clearUndoSell();
+    if (this.promoAnimTimer) {
+      clearInterval(this.promoAnimTimer);
+      this.promoAnimTimer = null;
+    }
     SFX.unlock();
     SFX.victory();
+    SFX.setBgmMode('prep');
+    const preservedGuideId = this.activeGuideId;
     this.resetRunState();
-    this.pendingTutorial = Boolean(forceTutorial || !Platform.profile.tutorialDone);
+    if (preservedGuideId && GUIDE_COMPS.some((g) => g.id === preservedGuideId)) {
+      this.activeGuideId = preservedGuideId;
+    }
+    // NEVER force-popup the 7-step blocking spotlight tutorial on normal start! Only when explicitly requested.
+    this.pendingTutorial = Boolean(forceTutorial);
     this.phase = 'prep';
     this.hideModal('startModal');
     this.hideModal('settleModal');
     this.hideModal('helpModal');
+    this.hideModal('lossAirdropModal');
     this.closeMobileDrawer();
 
-    // Grant starter squad (1 front + 1 back deployed, 1 slot open at Lv.3 so player buys Turn 1!) + 1 base gear
+    // 15-Second Opening Dopamine Hook:
+    // Full sensible 3/3 Lv.3 formation (front: 雷霆突击 + 雷霆尖锋, back: 怒火凤凰 -> 地球联邦2 active!)
+    // PLUS a 2nd copy of 雷霆突击 on bench[0] so buying the guaranteed 3rd copy in Turn-1 shop IMMEDIATELY explodes into 2★!
     const s1 = this.createUnit('p01');
-    const s2 = this.createUnit('p03');
+    const s2 = this.createUnit('p02');
+    const s3 = this.createUnit('p03');
+    const sPair = this.createUnit('p01');
     this.front[1] = s1;
-    this.back[1] = s2;
+    this.front[2] = s2;
+    this.back[1] = s3;
+    this.bench[0] = sPair;
     this.inspectedUnit = s1;
     this.grantRandomBaseItem();
 
-    this.rollShop(true);
+    this.rollShop(true, { guaranteeDefId: 'p01', silentJackpot: true });
     this.setPrepView();
     this.renderAll();
 
-    // Authentic HSR Currency Wars: open 3-choose-1 Investment Environment draft!
+    // Open 3-choose-1 Investment Environment draft!
     this.openEnvDraftModal(true);
   }
 
@@ -294,19 +351,25 @@ class ThunderCurrencyWars {
     }
     this.envDraftChoices = null;
     this.runInitialized = true;
-    this.rollShop(true);
+    this.rollShop(true, { guaranteeDefId: 'p01', silentJackpot: false });
     SFX.craft();
+    SFX.setBgmMode('prep');
     this.hideModal('envModal');
-    this.renderAll();
-    this.scheduleRunSave(true);
     if (this.pendingTutorial) {
       this.pendingTutorial = false;
+      this.onboardingBubbleStage = 'off';
+      this.renderAll();
+      this.scheduleRunSave(true);
       if (this.tutStartTimer) { clearTimeout(this.tutStartTimer); }
       this.tutStartTimer = setTimeout(() => {
         this.tutStartTimer = null;
         this.startTutorial(0);
       }, 220);
     } else {
+      // Lightweight non-blocking 1-line guide bubble pointing directly at the guaranteed 3rd copy!
+      this.onboardingBubbleStage = 'buy_2star';
+      this.renderAll();
+      this.scheduleRunSave(true);
       this.toast(`${env.icon} 投资环境已锁定 · ${env.name}`, env.desc);
     }
   }
@@ -349,7 +412,11 @@ class ThunderCurrencyWars {
       totalGoldEarned: this.totalGoldEarned || 0,
       suppliesClaimed: this.suppliesClaimed || 0,
       totalGraze: this.totalGraze || 0,
+      totalAceGraze: this.totalAceGraze || 0,
       lastRoundGraze: this.lastRoundGraze || 0,
+      missedInterestCount: this.missedInterestCount || 0,
+      seenFiveCostDefs: Array.from(this.seenFiveCostDefs || []),
+      seenMaxSynergies: Array.from(this.seenMaxSynergies || []),
       totalDamageMap: JSON.parse(JSON.stringify(this.totalDamageMap || {})),
       lastDpsList: Array.isArray(this.lastDpsList) ? this.lastDpsList.map((d) => ({ ...d })) : [],
       lastDpsStageLabel: this.lastDpsStageLabel || '',
@@ -357,6 +424,7 @@ class ThunderCurrencyWars {
       lastDpsDuration: this.lastDpsDuration || 0,
       pendingStrategyChoice: Boolean(this.pendingStrategyChoice),
       pendingStrategyPicks: Array.isArray(this.pendingStrategyPicks) ? [...this.pendingStrategyPicks] : null,
+      pendingLossAirdrop: Boolean(this.pendingLossAirdrop),
       cachedSupplyStageId: this.cachedSupplyStageId || null,
       cachedSupplyBundles: Array.isArray(this.cachedSupplyBundles) ? JSON.parse(JSON.stringify(this.cachedSupplyBundles)) : null,
       uidSeq: this.uidSeq,
@@ -408,15 +476,17 @@ class ThunderCurrencyWars {
       if (ctaBlock) { ctaBlock.classList.add('has-resume'); }
     } else {
       btnResume.style.display = 'none';
-      btnStart.className = 'btn-gold';
-      btnStart.style.fontSize = '14.5px';
-      btnStart.style.padding = '10px 22px';
-      btnStart.textContent = '🚀 开始晋升挑战';
+      btnStart.className = 'btn-gold btn-hero-launch';
+      btnStart.removeAttribute('style');
+      btnStart.textContent = '🚀 立即出击 · 冲刺星海';
       if (ctaBlock) { ctaBlock.classList.remove('has-resume'); }
     }
   }
 
   resumeSavedRun() {
+    if (this.combat) {
+      this.combat.stop();
+    }
     const snap = Platform.cachedRunCheckpoint || Platform.loadLocalRunCheckpoint();
     if (!Platform.isValidRunSnapshot(snap)) {
       this.startNewRun(false);
@@ -476,7 +546,11 @@ class ThunderCurrencyWars {
     this.totalGoldEarned = Number(snap.totalGoldEarned) || 0;
     this.suppliesClaimed = Number(snap.suppliesClaimed) || 0;
     this.totalGraze = Number(snap.totalGraze) || 0;
+    this.totalAceGraze = Number(snap.totalAceGraze) || 0;
     this.lastRoundGraze = Number(snap.lastRoundGraze) || 0;
+    this.missedInterestCount = Number(snap.missedInterestCount) || 0;
+    this.seenFiveCostDefs = new Set(Array.isArray(snap.seenFiveCostDefs) ? snap.seenFiveCostDefs : []);
+    this.seenMaxSynergies = new Set(Array.isArray(snap.seenMaxSynergies) ? snap.seenMaxSynergies : []);
     this.totalDamageMap = snap.totalDamageMap && typeof snap.totalDamageMap === 'object'
       ? JSON.parse(JSON.stringify(snap.totalDamageMap))
       : {};
@@ -486,6 +560,7 @@ class ThunderCurrencyWars {
     this.lastDpsDuration = Number(snap.lastDpsDuration) || 0;
     this.pendingStrategyChoice = Boolean(snap.pendingStrategyChoice);
     this.pendingStrategyPicks = Array.isArray(snap.pendingStrategyPicks) ? [...snap.pendingStrategyPicks] : null;
+    this.pendingLossAirdrop = Boolean(snap.pendingLossAirdrop);
     this.cachedSupplyStageId = snap.cachedSupplyStageId || null;
     this.cachedSupplyBundles = Array.isArray(snap.cachedSupplyBundles) ? snap.cachedSupplyBundles : null;
 
@@ -496,9 +571,10 @@ class ThunderCurrencyWars {
     this.inspectedUnit = this.front.find(Boolean) || this.back.find(Boolean) || this.bench.find(Boolean) || null;
     this.runInitialized = true;
     this.phase = 'prep';
+    SFX.setBgmMode('prep');
 
     if (this.shop.length === 0) {
-      this.rollShop(true);
+      this.rollShop(true, { silentJackpot: true });
     }
 
     this.hideModal('startModal');
@@ -506,12 +582,15 @@ class ThunderCurrencyWars {
     this.hideModal('helpModal');
     this.hideModal('homeConfirmModal');
     this.hideModal('envModal');
+    this.hideModal('lossAirdropModal');
     this.closeMobileDrawer();
     this.setPrepView();
     this.renderAll();
 
     if (this.pendingStrategyChoice) {
       this.openStrategyModal();
+    } else if (this.pendingLossAirdrop) {
+      this.openLossAirdropModal();
     }
 
     const curStage = STAGES[this.stageIdx] || STAGES[0];
@@ -541,7 +620,7 @@ class ThunderCurrencyWars {
       const stage = STAGES[this.stageIdx] || STAGES[0];
       const desc = document.getElementById('homeConfirmDesc');
       if (desc) {
-        desc.innerHTML = `当前正在进行 <b>${stage.id} ${stage.name.replace(/^[🎁📦⚔️👑]\s*/, '')}</b> 空战！返回大厅将中止本波作战并安全退回本波备战状态（所有战机、装备与星币已自动保存，随时可点击「▶️ 继续征程」续玩）。`;
+        desc.innerHTML = `当前正在进行 <b>${stage.id} ${stripStagePrefix(stage.name)}</b> 空战！返回大厅将中止本波作战并安全退回本波备战状态（所有战机、装备与星币已自动保存，随时可点击「▶️ 继续征程」续玩）。`;
       }
       this.showModal('homeConfirmModal');
       return;
@@ -552,11 +631,13 @@ class ThunderCurrencyWars {
       }
       this.hideTutorialSilently();
       this.hidePlaneTransition();
+      this.clearUndoSell();
       this.closeMobileDrawer();
-      ['envModal', 'strategyModal', 'supplyModal', 'encounterModal', ...this.getClosableModalIds()].forEach((id) => {
+      ['envModal', 'strategyModal', 'supplyModal', 'encounterModal', 'lossAirdropModal', ...this.getClosableModalIds()].forEach((id) => {
         this.hideModal(id);
       });
       this.phase = 'home';
+      SFX.setBgmMode('home');
       this.refreshStartResumeButton();
       this.showModal('startModal');
       if (this.runInitialized) {
@@ -566,6 +647,7 @@ class ThunderCurrencyWars {
     }
     this.hideModal('settleModal');
     this.phase = 'home';
+    SFX.setBgmMode('home');
     this.refreshStartResumeButton();
     this.showModal('startModal');
   }
@@ -575,9 +657,9 @@ class ThunderCurrencyWars {
       this.combat.stop();
     }
     this.activeEncounterTier = null;
+    this.activeEncounterAffix = null;
     this.userPausedCombat = false;
     this.autoPausedCombat = false;
-    this.closeCombatOnboardingTip();
     this.phase = 'prep';
     this.setPrepView();
     this.renderAll();
@@ -586,6 +668,7 @@ class ThunderCurrencyWars {
     }
     this.hideModal('homeConfirmModal');
     this.phase = 'home';
+    SFX.setBgmMode('home');
     this.refreshStartResumeButton();
     this.showModal('startModal');
     this.toast('🏠 已安全退回大厅', '已保留当前波次开战前的完整编队与经济进度！');
@@ -596,13 +679,14 @@ class ThunderCurrencyWars {
       this.combat.stop();
     }
     this.activeEncounterTier = null;
+    this.activeEncounterAffix = null;
     this.userPausedCombat = false;
     this.autoPausedCombat = false;
-    this.closeCombatOnboardingTip();
+    this.clearUndoSell();
     this.hideTutorialSilently();
     this.hidePlaneTransition();
     this.closeMobileDrawer();
-    ['homeConfirmModal', 'helpModal', 'strategyModal', 'supplyModal', 'encounterModal', 'envModal', 'settleModal'].forEach((id) => {
+    ['homeConfirmModal', 'helpModal', 'strategyModal', 'supplyModal', 'encounterModal', 'envModal', 'settleModal', 'lossAirdropModal'].forEach((id) => {
       this.hideModal(id);
     });
     this.startNewRun(false);
@@ -647,22 +731,41 @@ class ThunderCurrencyWars {
     this[zone][idx] = val;
   }
 
+  getRerollCost() {
+    if (this.globalBuffs && this.globalBuffs.rerollCost1) {
+      return 1;
+    }
+    if (this.env && this.env.effect && typeof this.env.effect.rerollCostOverride === 'number') {
+      return this.env.effect.rerollCostOverride;
+    }
+    return ECON.rerollCost;
+  }
+
   getCurrentInterest() {
+    if (this.globalBuffs && this.globalBuffs.noInterest) {
+      return 0;
+    }
     return Math.min(this.maxInterest, Math.floor(this.gold / 10));
   }
 
   getShopOddsForLevel(lvl) {
-    let odds = [...(SHOP_ODDS[lvl] || SHOP_ODDS[10])];
-    if (this.env && this.env.effect && this.env.effect.highTierBoost) {
-      if (lvl >= 5) {
-        odds = [
-          Math.max(4, odds[0] - 10),
-          Math.max(6, odds[1] - 6),
-          odds[2],
-          odds[3] + 9,
-          odds[4] + 7,
-        ];
+    const odds = [...(SHOP_ODDS[lvl] || SHOP_ODDS[10])];
+    if (this.env && this.env.effect && this.env.effect.highTierBoost && lvl >= 5) {
+      // Shift +9% to 4-cost and +7% to 5-cost from lower tiers while strictly preserving sum === 100%!
+      const add4 = 9;
+      const add5 = 7;
+      let toDeduct = add4 + add5;
+      const floors = [2, 4, 6];
+      for (let i = 0; i < 3 && toDeduct > 0; i++) {
+        const take = Math.min(toDeduct, Math.max(0, odds[i] - floors[i]));
+        odds[i] -= take;
+        toDeduct -= take;
       }
+      const actualAdded = (add4 + add5) - toDeduct;
+      const real5 = Math.min(add5, actualAdded);
+      const real4 = Math.max(0, actualAdded - real5);
+      odds[3] += real4;
+      odds[4] += real5;
     }
     return odds;
   }
@@ -756,9 +859,9 @@ class ThunderCurrencyWars {
     this.previewShopLocked = false;
   }
 
-  rollShop(free = false) {
+  rollShop(free = false, opts = {}) {
     if (!free) {
-      const rCost = ECON.rerollCost;
+      const rCost = this.getRerollCost();
       if (this.freeRerolls > 0) {
         this.freeRerolls--;
       } else if (this.gold >= rCost) {
@@ -777,7 +880,31 @@ class ThunderCurrencyWars {
       usedInThisRoll[def.id] = (usedInThisRoll[def.id] || 0) + 1;
       this.shop.push({ defId: def.id, sold: false });
     }
+    // Guarantee Turn-1 3rd copy of starter pair so player experiences instant 2★ explosion within 15s!
+    if (opts && opts.guaranteeDefId && !this.shop.some((o) => o.defId === opts.guaranteeDefId)) {
+      this.shop[0] = { defId: opts.guaranteeDefId, sold: false };
+    }
     this.shopLocked = false;
+    this.shopRollSeq = (this.shopRollSeq || 0) + 1;
+
+    // Detect Jackpot rolls (5-Cost Legendary Mars OR 2/3, 8/9听牌/instant star-up card) -> play crisp jackpot chime!
+    if (!opts || !opts.silentJackpot) {
+      let hasJackpot = false;
+      for (const offer of this.shop) {
+        const def = UNIT_MAP[offer.defId];
+        if (!def) { continue; }
+        const owned = this.getOwnedEquivCopies(def.id);
+        const starPlan = this.getShopInstantStarUpInfo(def.id);
+        if (def.cost >= 5 || owned === 2 || owned === 8 || Boolean(starPlan)) {
+          hasJackpot = true;
+          break;
+        }
+      }
+      if (hasJackpot) {
+        SFX.shopJackpot();
+      }
+    }
+
     this.renderAll();
     if (!free) {
       this.scheduleRunSave();
@@ -813,6 +940,15 @@ class ThunderCurrencyWars {
       return null;
     }
     const ownedEquiv = owned2 * 3 + owned1;
+    const calcInterestHurt = (count, totalCost) => {
+      if (count <= 1 || this.gold < totalCost) {
+        return false;
+      }
+      const curInt = Math.min(this.maxInterest, Math.floor(this.gold / 10));
+      const singleInt = Math.min(this.maxInterest, Math.floor((this.gold - def.cost) / 10));
+      const multiInt = Math.min(this.maxInterest, Math.floor((this.gold - totalCost) / 10));
+      return curInt > multiInt && singleInt > multiInt;
+    };
     // Check direct 3★ first!
     const needFor3 = 9 - ownedEquiv;
     if (needFor3 >= 1 && needFor3 <= shopIndices.length) {
@@ -822,11 +958,13 @@ class ThunderCurrencyWars {
         count: needFor3,
         totalCost,
         affordable: this.gold >= totalCost,
+        hurtsInterest: calcInterestHurt(needFor3, totalCost),
         shopIndices,
         hasExisting: ownedEquiv > 0,
+        mergesIntoOwnedSlot: ownedEquiv > 0,
       };
     }
-    // Check direct 2★!
+    // Check direct 2★! Note: buying 3 copies when owned1 === 0 creates a BRAND-NEW 2★ unit (needs a slot even if owned2 >= 1!)
     const needFor2 = 3 - owned1;
     if (needFor2 >= 1 && needFor2 <= shopIndices.length) {
       const totalCost = needFor2 * def.cost;
@@ -835,14 +973,40 @@ class ThunderCurrencyWars {
         count: needFor2,
         totalCost,
         affordable: this.gold >= totalCost,
+        hurtsInterest: calcInterestHurt(needFor2, totalCost),
         shopIndices,
         hasExisting: ownedEquiv > 0,
+        mergesIntoOwnedSlot: owned1 > 0,
       };
     }
     return null;
   }
 
-  buyShopSlot(idx) {
+  trimBenchSafely() {
+    while (this.bench.length > 9) {
+      const overflow = this.bench.pop();
+      if (!overflow) {
+        continue;
+      }
+      const emptyIdx = this.bench.findIndex((x) => !x);
+      if (emptyIdx !== -1) {
+        this.bench[emptyIdx] = overflow;
+      } else {
+        // Failsafe: never silently destroy a unit — refund full equivalent gold & return gear!
+        const def = UNIT_MAP[overflow.defId];
+        if (overflow.items && overflow.items.length > 0) {
+          this.items.push(...overflow.items);
+        }
+        if (def) {
+          const refund = getUnitSellRefund(def, overflow.stars);
+          this.gold += refund;
+          this.toast(`💰 备战席已满折算`, `${def.name} 自动折算为 +${refund} 星币`);
+        }
+      }
+    }
+  }
+
+  buyShopSlot(idx, forceInstantStar = false) {
     if (this.phase !== 'prep') {
       return;
     }
@@ -852,14 +1016,16 @@ class ThunderCurrencyWars {
     }
     const def = UNIT_MAP[offer.defId];
 
-    // Check One-Click Instant Star-Up across current shop pool!
+    // Clicking card body or pressing 1~5 ALWAYS buys strictly 1 card safely (never stealth-breaks interest!).
+    // Multi-card instant star-up ONLY executes when explicitly clicking the dedicated bottom gold button (forceInstantStar === true)!
     const starPlan = this.getShopInstantStarUpInfo(def.id);
-    if (starPlan && starPlan.affordable) {
+    if (forceInstantStar && starPlan && starPlan.affordable && starPlan.count >= 2) {
       const emptyBenchIdx = this.bench.findIndex((x) => !x);
       const canAutoDeploy = !this.isDefIdDeployed(def.id)
         && this.getDeployedCount() < this.getMaxDeploy()
         && this.findEmptyPreferredSlot(def) !== null;
-      if (!starPlan.hasExisting && emptyBenchIdx === -1 && !canAutoDeploy) {
+      const needsNewSlot = !starPlan.mergesIntoOwnedSlot;
+      if (needsNewSlot && emptyBenchIdx === -1 && !canAutoDeploy) {
         this.toast('备战席已满', '请先上阵或出售多余战机再一键升星');
         return;
       }
@@ -872,10 +1038,10 @@ class ThunderCurrencyWars {
 
       for (let k = 0; k < toBuyIndices.length; k++) {
         const u = this.createUnit(def.id, 1);
-        if (k === 0 && !starPlan.hasExisting && canAutoDeploy) {
+        if (k === 0 && needsNewSlot && canAutoDeploy) {
           const target = this.findEmptyPreferredSlot(def);
           this.setSlot(target.zone, target.idx, u);
-        } else if (k === 0 && !starPlan.hasExisting && emptyBenchIdx !== -1) {
+        } else if (k === 0 && needsNewSlot && emptyBenchIdx !== -1) {
           this.bench[emptyBenchIdx] = u;
         } else {
           this.bench.push(u);
@@ -883,19 +1049,13 @@ class ThunderCurrencyWars {
       }
 
       this.tryMergeUnits(def.id);
-      if (this.bench.length > 9) {
-        this.bench.length = 9;
-      }
-      if (def.isMars) {
-        Platform.unlockAchievements('mars_awakening');
-      }
-      if (starPlan.count >= 2) {
-        Platform.unlockAchievements('instant_star_buy');
-        this.toast(
-          `⚡ 一键直购升 ${starPlan.targetStars}★ · ${def.name}`,
-          `自动购齐 ${starPlan.count} 张（消耗 ${starPlan.totalCost} 星币）并直接完成升星！`
-        );
-      }
+      this.trimBenchSafely();
+      Platform.unlockAchievements('instant_star_buy');
+      this.toast(
+        `⚡ 一键直购升 ${starPlan.targetStars}★ · ${def.name}`,
+        `已购齐 ${starPlan.count} 张（共扣 ${starPlan.totalCost} 星币）直接升星！`
+      );
+      this.checkNewFiveCostHype(def);
       this.checkSynergyAchievements();
       this.clearShopPreview();
       this.rightPanelTab = 'inspect';
@@ -911,7 +1071,7 @@ class ThunderCurrencyWars {
       return;
     }
 
-    // Standard single-copy purchase
+    // Standard single-copy safe purchase (only pays def.cost; naturally auto-merges if this is the 3rd/9th copy!)
     const sameStar1 = this.getAllUnitsWithLoc().filter((x) => x.unit.defId === def.id && x.unit.stars === 1);
     const emptyBenchIdx = this.bench.findIndex((x) => !x);
     const canAutoDeploy = !this.isDefIdDeployed(def.id)
@@ -938,14 +1098,9 @@ class ThunderCurrencyWars {
     }
 
     this.tryMergeUnits(def.id);
-    if (this.bench.length > 9) {
-      this.bench.length = 9;
-    }
+    this.trimBenchSafely();
 
-    if (def.isMars) {
-      Platform.unlockAchievements('mars_awakening');
-    }
-
+    this.checkNewFiveCostHype(def);
     this.checkSynergyAchievements();
     this.clearShopPreview();
     this.rightPanelTab = 'inspect';
@@ -976,34 +1131,68 @@ class ThunderCurrencyWars {
       for (let star = 1; star <= 2; star++) {
         const matches = this.getAllUnitsWithLoc().filter((x) => x.unit.defId === defId && x.unit.stars === star);
         if (matches.length >= 3) {
-          // Priority: front > back > bench
+          // Priority: front > back > bench (lower slot index kept so bench 0..8 beats temp overflow!)
           const prio = { front: 0, back: 1, bench: 2 };
-          matches.sort((a, b) => prio[a.zone] - prio[b.zone]);
+          matches.sort((a, b) => (prio[a.zone] - prio[b.zone]) || (a.idx - b.idx));
           const keep = matches[0];
           const consumed = matches.slice(1, 3);
 
-          // Collect all items safely
+          // Collect all items safely & detect any auto-synthesized advanced gear
           const allItems = [...keep.unit.items];
           for (const c of consumed) {
             allItems.push(...c.unit.items);
             this.setSlot(c.zone, c.idx, null);
+          }
+          const beforeAdv = {};
+          for (const id of allItems) {
+            if (ADV_ITEMS[id]) { beforeAdv[id] = (beforeAdv[id] || 0) + 1; }
           }
           keep.unit.stars = star + 1;
           keep.unit.items = [];
           for (const itId of allItems) {
             this.equipItemOnUnit(keep.unit, itId, true);
           }
+          const afterAdv = {};
+          for (const id of keep.unit.items) {
+            if (ADV_ITEMS[id]) { afterAdv[id] = (afterAdv[id] || 0) + 1; }
+          }
+          const synthesizedNames = [];
+          for (const [id, cnt] of Object.entries(afterAdv)) {
+            const diff = cnt - (beforeAdv[id] || 0);
+            for (let k = 0; k < diff; k++) {
+              synthesizedNames.push(ADV_ITEMS[id].name);
+            }
+          }
 
           const def = UNIT_MAP[defId];
+          this.justMergedUid = keep.unit.uid;
+          this.justMergedAt = Date.now();
           SFX.starUp(keep.unit.stars);
           const starStr = '★'.repeat(keep.unit.stars);
           this.toast(`✨ 三合一升星 · ${def.name} ${starStr}`, '战力与弹幕形态大幅进化！');
+
+          // Advance lightweight Turn-1 onboarding bubble after player experiences their first 2★ explosion!
+          if (this.onboardingBubbleStage === 'buy_2star') {
+            this.onboardingBubbleStage = 'launch_1_1';
+          }
+
+          if (synthesizedNames.length > 0) {
+            SFX.craft();
+            this.toast(`⚙️ 升星触发装备合成`, `散件自动锻造为：${synthesizedNames.join('、')}！`);
+          }
 
           if (keep.unit.stars >= 3) {
             Platform.unlockAchievements('three_star_ace');
             if (def.isMars) {
               Platform.unlockAchievements('mars_three_star');
             }
+            this.showHypeBanner({
+              img: ASSETS[def.sprite],
+              kicker: def.isMars ? '👑 MYTHIC 3★ MARS WARLORD' : '✨ 3★ ULTIMATE EVOLUTION',
+              title: `${def.name} ★★★ 终极觉醒！`,
+              sub: '高能核爆弹幕形态已解锁 · 全场战力颠覆！',
+              tier: 'prismatic',
+            });
           }
           merged = true;
           break;
@@ -1037,10 +1226,17 @@ class ThunderCurrencyWars {
       return;
     }
     if (levelUpDirect) {
+      // Preserve & carry over existing XP when leveling directly (e.g. fast_level strategy)!
       this.level = Math.min(10, this.level + 1);
-      this.xp = 0;
+      while (this.level < 10 && this.xp >= LEVEL_XP[this.level]) {
+        this.xp -= LEVEL_XP[this.level];
+        this.level++;
+      }
+      if (this.level >= 10) {
+        this.xp = 0;
+      }
       SFX.starUp(2);
-      this.toast(`⬆️ 编队晋升 Lv.${this.level}`, `最大出战人口提升至 ${this.getMaxDeploy()}！`);
+      this.toast(`⬆️ 编队晋升 Lv.${this.level}`, `最大出战人口提升至 ${this.getMaxDeploy()}！（原有经验已完整保留）`);
       return;
     }
     this.xp += amount;
@@ -1097,7 +1293,7 @@ class ThunderCurrencyWars {
       if (unit) {
         this.selectedSlot = { zone, idx };
         this.inspectedUnit = unit;
-        this.renderAll();
+        this.syncSelectionOnly();
       }
       return;
     }
@@ -1105,10 +1301,32 @@ class ThunderCurrencyWars {
     const src = this.selectedSlot;
     if (src.zone === zone && src.idx === idx) {
       this.selectedSlot = null;
-      this.renderAll();
+      this.syncSelectionOnly();
       return;
     }
     this.moveOrSwapUnits(src.zone, src.idx, zone, idx);
+  }
+
+  syncSelectionOnly() {
+    this.renderBoard();
+    this.renderInspector();
+    // Update sell button visibility in shop dock without re-rendering shop cards (zero flicker!)
+    const sellBtn = document.getElementById('btnSellUnit');
+    const subCtrlRow = document.getElementById('shopSubCtrlRow');
+    const selUnit = this.selectedSlot ? this.getSlot(this.selectedSlot.zone, this.selectedSlot.idx) : null;
+    if (sellBtn) {
+      if (selUnit) {
+        sellBtn.style.display = 'inline-flex';
+        sellBtn.className = 'mini-ctrl-btn sell-active';
+        sellBtn.textContent = `💰 售+${getUnitSellRefund(UNIT_MAP[selUnit.defId], selUnit.stars)}`;
+        if (subCtrlRow) { subCtrlRow.classList.remove('no-sell'); }
+      } else {
+        sellBtn.style.display = 'none';
+        sellBtn.className = 'mini-ctrl-btn';
+        sellBtn.textContent = '💰 出售';
+        if (subCtrlRow) { subCtrlRow.classList.add('no-sell'); }
+      }
+    }
   }
 
   moveOrSwapUnits(srcZone, srcIdx, dstZone, dstIdx) {
@@ -1512,6 +1730,7 @@ class ThunderCurrencyWars {
       globalBuffs: this.globalBuffs,
       env: this.env,
       gold: this.gold,
+      cmdHp: this.cmdHp,
       isBoss,
     });
   }
@@ -1523,8 +1742,8 @@ class ThunderCurrencyWars {
     const nextWinStreak = this.streak >= 0 ? this.streak + 1 : 1;
     const streakGold = getStreakGold(nextWinStreak) + (nextWinStreak >= 2 ? (this.env.effect.winStreakGold || 0) : 0);
     let mintGold = 0;
-    for (const x of this.getAllUnitsWithLoc()) {
-      for (const itId of x.unit.items) {
+    for (const u of [...this.front, ...this.back].filter(Boolean)) {
+      for (const itId of u.items) {
         if (ALL_ITEMS[itId] && ALL_ITEMS[itId].stats.roundGold) {
           mintGold += ALL_ITEMS[itId].stats.roundGold;
         }
@@ -1553,6 +1772,15 @@ class ThunderCurrencyWars {
           SFX.craft();
           const adv = ALL_ITEMS[advId];
           this.toast(`⚙️ 战神装备合成 · ${adv.name}`, adv.desc);
+          if (advId !== 'omni') {
+            this.showHypeBanner({
+              img: ASSETS[adv.icon],
+              kicker: '⚙️ ULTIMATE GEAR FORGED',
+              title: `神装锻造 · ${adv.name}`,
+              sub: adv.desc,
+              tier: 'gold',
+            });
+          }
         }
         Platform.unlockAchievements('gear_synthesis');
         this.checkUnitGearAchievements(unit);
@@ -1585,13 +1813,159 @@ class ThunderCurrencyWars {
     }
   }
 
+  showHypeBanner({ img, kicker, title, sub, tier = 'gold' }) {
+    const el = document.getElementById('hypeBanner');
+    if (!el) {
+      return;
+    }
+    if (this.hypeTimer) {
+      clearTimeout(this.hypeTimer);
+      this.hypeTimer = null;
+    }
+    const imgEl = document.getElementById('hypeImg');
+    if (imgEl && img) { imgEl.src = img; }
+    document.getElementById('hypeKicker').textContent = kicker || '✨ LEGENDARY MOMENT';
+    document.getElementById('hypeTitle').textContent = title || '';
+    document.getElementById('hypeSub').textContent = sub || '';
+
+    el.classList.remove('show', 'tier-gold', 'tier-prismatic', 'tier-cyan');
+    void el.offsetWidth;
+    el.classList.add('show', `tier-${tier}`);
+
+    // Non-blocking micro screen shake + metallic resonance chord!
+    const app = document.getElementById('app');
+    if (app) {
+      app.classList.remove('hype-shake');
+      void app.offsetWidth;
+      app.classList.add('hype-shake');
+      setTimeout(() => app.classList.remove('hype-shake'), 280);
+    }
+    SFX.hypeChord(tier === 'prismatic' ? 'prismatic' : 'gold');
+
+    this.hypeTimer = setTimeout(() => {
+      el.classList.remove('show');
+      this.hypeTimer = null;
+    }, 920);
+  }
+
+  checkNewFiveCostHype(def) {
+    if (!def || def.cost < 5 || !this.seenFiveCostDefs) {
+      return;
+    }
+    if (!this.seenFiveCostDefs.has(def.id)) {
+      this.seenFiveCostDefs.add(def.id);
+      this.showHypeBanner({
+        img: ASSETS[def.sprite],
+        kicker: '👑 5-COST LEGENDARY MARS MECHA',
+        title: `传奇战神降临 · ${def.name}`,
+        sub: def.skillDesc,
+        tier: 'prismatic',
+      });
+    }
+  }
+
+  clearUndoSell() {
+    if (this.undoSellInterval) {
+      clearInterval(this.undoSellInterval);
+      this.undoSellInterval = null;
+    }
+    this.undoSellState = null;
+    const bar = document.getElementById('undoSellBar');
+    if (bar) { bar.classList.remove('show'); }
+  }
+
+  showUndoSellBar(snapshot) {
+    this.clearUndoSell();
+    this.undoSellState = snapshot;
+    const bar = document.getElementById('undoSellBar');
+    const txt = document.getElementById('undoSellText');
+    const fill = document.getElementById('undoSellTimerFill');
+    if (!bar || !txt || !fill) {
+      return;
+    }
+    const def = UNIT_MAP[snapshot.unit.defId];
+    const starStr = '★'.repeat(snapshot.unit.stars);
+    txt.textContent = `已出售【${def.name} ${starStr}】(+${snapshot.refund}币)`;
+    fill.style.width = '100%';
+    bar.classList.add('show');
+
+    const totalMs = 3500;
+    const startedAt = Date.now();
+    this.undoSellInterval = setInterval(() => {
+      if (!this.undoSellState || this.phase !== 'prep') {
+        this.clearUndoSell();
+        return;
+      }
+      const left = Math.max(0, totalMs - (Date.now() - startedAt));
+      fill.style.width = `${(left / totalMs) * 100}%`;
+      if (left <= 0) {
+        this.clearUndoSell();
+      }
+    }, 50);
+  }
+
+  undoLastSell() {
+    if (this.phase !== 'prep' || !this.undoSellState) {
+      this.clearUndoSell();
+      return;
+    }
+    const snap = this.undoSellState;
+    const def = UNIT_MAP[snap.unit.defId];
+    if (this.gold < snap.refund) {
+      this.toast('星币不足，无法撤销', `撤销出售需要退回 ${snap.refund} 星币`);
+      return;
+    }
+
+    // Find restore slot (prefer original slot if still empty & legal, else any empty bench slot)
+    let dstZone = null;
+    let dstIdx = -1;
+    const origIsBoard = snap.zone === 'front' || snap.zone === 'back';
+    if (!this.getSlot(snap.zone, snap.idx) && (!origIsBoard || (this.getDeployedCount() < this.getMaxDeploy() && !this.isDefIdDeployed(snap.unit.defId)))) {
+      dstZone = snap.zone;
+      dstIdx = snap.idx;
+    } else {
+      const bi = this.bench.findIndex((x) => !x);
+      if (bi !== -1) {
+        dstZone = 'bench';
+        dstIdx = bi;
+      }
+    }
+    if (!dstZone) {
+      this.toast('机库已满，无法撤销', '请先腾出 1 个空位再撤销出售');
+      return;
+    }
+
+    this.gold -= snap.refund;
+    const restoredItems = [];
+    for (const itId of snap.unit.items) {
+      const idxInInv = this.items.lastIndexOf(itId);
+      if (idxInInv !== -1) {
+        this.items.splice(idxInInv, 1);
+        restoredItems.push(itId);
+      }
+    }
+    const restored = {
+      uid: snap.unit.uid,
+      defId: snap.unit.defId,
+      stars: snap.unit.stars,
+      items: restoredItems,
+    };
+    this.setSlot(dstZone, dstIdx, restored);
+    this.inspectedUnit = restored;
+    this.clearUndoSell();
+    SFX.undo();
+    this.toast(`↩️ 已无损撤销出售`, `【${def.name} ${'★'.repeat(restored.stars)}】与全部装备已完美还原！`);
+    this.renderAll();
+    this.scheduleRunSave();
+  }
+
   sellSelectedUnit(explicitLoc = null) {
     if (this.phase !== 'prep') {
       return;
     }
     const loc = explicitLoc || this.selectedSlot;
     if (!loc) {
-      this.toast('请先选中战机', '点选任意战机后再按 [E] 或点出售（也可右键或拖拽到底栏出售）');
+      this.toast('请先选中战机', '点选任意战机后再按 [E] 或拖到底栏出售（右键用于查看详情，不会误卖）');
       return;
     }
     const unit = this.getSlot(loc.zone, loc.idx);
@@ -1604,6 +1978,16 @@ class ThunderCurrencyWars {
     }
     const def = UNIT_MAP[unit.defId];
     const refund = getUnitSellRefund(def, unit.stars);
+    const shouldProtect = unit.stars >= 2 || def.cost >= 5;
+    const undoSnap = shouldProtect
+      ? {
+        unit: { uid: unit.uid, defId: unit.defId, stars: unit.stars, items: [...unit.items] },
+        zone: loc.zone,
+        idx: loc.idx,
+        refund,
+      }
+      : null;
+
     this.gold += refund;
     if (unit.items.length > 0) {
       this.items.push(...unit.items);
@@ -1614,7 +1998,10 @@ class ThunderCurrencyWars {
       this.inspectedUnit = null;
     }
     SFX.coin();
-    this.toast(`💰 出售 ${def.name}`, `回收 +${refund} 星币，装备已退回军械库`);
+    this.toast(`💰 出售 ${def.name}`, `回收 +${refund} 星币，装备已退回军械库${shouldProtect ? '（3.5秒内可一键撤销）' : ''}`);
+    if (undoSnap) {
+      this.showUndoSellBar(undoSnap);
+    }
     this.renderAll();
     this.scheduleRunSave();
   }
@@ -1829,8 +2216,11 @@ class ThunderCurrencyWars {
     leftover.forEach((u, i) => {
       if (i < 9) {
         this.bench[i] = u;
+      } else {
+        this.bench.push(u);
       }
     });
+    this.trimBenchSafely();
 
     this.selectedSlot = null;
     this.clearShopPreview();
@@ -1947,6 +2337,28 @@ class ThunderCurrencyWars {
     if (activeCount >= 4) {
       Platform.unlockAchievements('synergy_master');
     }
+    if ([...this.front, ...this.back].some((u) => u && UNIT_MAP[u.defId]?.isMars)) {
+      Platform.unlockAchievements('mars_awakening');
+    }
+    // Trigger cinematic hype banner the first time any max-tier synergy is activated this run!
+    if (this.runInitialized && this.seenMaxSynergies) {
+      for (const x of list) {
+        if (x.level >= x.syn.levels.length && !this.seenMaxSynergies.has(x.syn.id)) {
+          this.seenMaxSynergies.add(x.syn.id);
+          const repUnit = [...this.front, ...this.back].find((u) => u && UNIT_MAP[u.defId]?.synergies.includes(x.syn.id));
+          const repSprite = repUnit ? ASSETS[UNIT_MAP[repUnit.defId].sprite] : ASSETS.sp_m02;
+          const bonusTxt = x.syn.bonuses[x.level - 1]?.text || x.syn.desc;
+          this.showHypeBanner({
+            img: repSprite,
+            kicker: '✦ MAX SYNERGY ACTIVATED',
+            title: `顶阶大羁绊 · ${x.syn.name}(${x.count})`,
+            sub: bonusTxt,
+            tier: 'cyan',
+          });
+          break;
+        }
+      }
+    }
   }
 
   grantRandomBaseItem() {
@@ -1988,18 +2400,17 @@ class ThunderCurrencyWars {
       return { status: 'refunded', def, gold: def.cost };
     }
     this.tryMergeUnits(defId);
-    if (this.bench.length > 9) {
-      this.bench.length = 9;
-    }
-    if (def.isMars) {
-      Platform.unlockAchievements('mars_awakening');
-    }
+    this.trimBenchSafely();
+    this.checkNewFiveCostHype(def);
     this.checkSynergyAchievements();
     return { status: 'granted', def };
   }
 
   grantRandomMars() {
-    const pool = UNITS.filter((u) => u.isMars);
+    const maxed = this.getMaxed3StarDefIds();
+    const allMars = UNITS.filter((u) => u.isMars);
+    const avail = allMars.filter((u) => !maxed.has(u.id));
+    const pool = avail.length > 0 ? avail : allMars;
     const def = pool[Math.floor(Math.random() * pool.length)];
     this.grantUnitSafely(def.id);
     this.toast(`👑 战神空投 · ${def.name}`, '5 费传奇战神已加入机库！');
@@ -2027,9 +2438,10 @@ class ThunderCurrencyWars {
     const stage = STAGES[this.stageIdx];
     if (this.cachedSupplyStageId !== stage.id || !this.cachedSupplyBundles) {
       this.cachedSupplyStageId = stage.id;
-      this.cachedSupplyBundles = generateSupplyBundles(stage.plane, Boolean(stage.isPreBoss));
+      this.cachedSupplyBundles = generateSupplyBundles(stage.plane, Boolean(stage.isPreBoss), this.getMaxed3StarDefIds());
+      this.scheduleRunSave(true);
     }
-    document.getElementById('supplyModalTitle').textContent = `📦 ${stage.id} ${stage.name.replace('📦 ', '')} · 三选一`;
+    document.getElementById('supplyModalTitle').textContent = `📦 ${stage.id} ${stripStagePrefix(stage.name)} · 三选一`;
     const grid = document.getElementById('supplyGrid');
     grid.innerHTML = '';
 
@@ -2095,8 +2507,8 @@ class ThunderCurrencyWars {
     const stage = STAGES[this.stageIdx];
     const interest = this.getCurrentInterest();
     let mintGold = 0;
-    for (const x of this.getAllUnitsWithLoc()) {
-      for (const itId of x.unit.items) {
+    for (const u of [...this.front, ...this.back].filter(Boolean)) {
+      for (const itId of u.items) {
         if (ALL_ITEMS[itId] && ALL_ITEMS[itId].stats.roundGold) {
           mintGold += ALL_ITEMS[itId].stats.roundGold;
         }
@@ -2124,6 +2536,8 @@ class ThunderCurrencyWars {
     this.gainXp(ECON.passiveXpPerRound, false);
     if (!this.shopLocked) {
       this.rollShop(true);
+    } else {
+      this.shopLocked = false;
     }
 
     SFX.craft();
@@ -2137,18 +2551,31 @@ class ThunderCurrencyWars {
   openEncounterModal() {
     const stage = STAGES[this.stageIdx];
     const est = this.getCurrentSquadEstimate(false);
-    document.getElementById('encounterModalTitle').textContent = `⚔️ ${stage.id} ${stage.name.replace('⚔️ ', '')} · 自选悬赏难度`;
+    // Assign 3 distinct special enemy affixes per encounter stage (cached so peeking doesn't re-roll)
+    if (this.cachedEncounterStageId !== stage.id || !Array.isArray(this.cachedEncounterAffixes)) {
+      const pool = [...ENCOUNTER_AFFIXES];
+      const picked = [];
+      for (let i = 0; i < ENCOUNTER_TIERS.length; i++) {
+        const idx = Math.floor(Math.random() * pool.length);
+        picked.push(pool.splice(idx, 1)[0] || ENCOUNTER_AFFIXES[i % ENCOUNTER_AFFIXES.length]);
+      }
+      this.cachedEncounterStageId = stage.id;
+      this.cachedEncounterAffixes = picked;
+    }
+
+    document.getElementById('encounterModalTitle').textContent = `⚔️ ${stage.id} ${stripStagePrefix(stage.name)} · 自选悬赏难度`;
     document.getElementById('encounterLead').innerHTML =
-      `你当前预计实战输出 <b style="color:var(--gold)">${formatCompactNum(est.totalDps)}/s</b> · 护盾 <b style="color:var(--cyan)">${formatCompactNum(est.maxShield)}</b>。请结合下方每档的胜率预估量力抉择：`;
+      `你当前预计实战输出 <b style="color:var(--gold)">${formatCompactNum(est.totalDps)}/s</b> · 护盾 <b style="color:var(--cyan)">${formatCompactNum(est.maxShield)}</b>。每档均附带不同敌方词条，高危风险大但回报拉满：`;
     const grid = document.getElementById('encounterGrid');
     grid.innerHTML = '';
 
-    for (const tier of ENCOUNTER_TIERS) {
-      const reqDps = getStageRequiredDps(stage, this.runRank, tier);
+    ENCOUNTER_TIERS.forEach((tier, tIdx) => {
+      const affix = this.cachedEncounterAffixes[tIdx] || ENCOUNTER_AFFIXES[0];
+      const reqDps = getStageRequiredDps(stage, this.runRank, tier, affix);
       const ratio = est.totalDps / Math.max(1, reqDps);
-      const assess = ratio >= 1.20
+      const assess = ratio >= 1.2
         ? { cls: 'ok', txt: '✅ 火力压制 · 稳拿' }
-        : (ratio >= 0.95 ? { cls: 'even', txt: '⚖️ 势均力敌 · 可拼' } : { cls: 'warn', txt: '⚠️ 火力偏低 · 高风险' });
+        : (ratio >= 0.95 ? { cls: 'even', txt: '⚖️ 势均力敌 · 可拼' } : { cls: 'warn', txt: '⚠️ 火力偏低 · 搏命' });
 
       const card = document.createElement('button');
       card.className = `strat-card ${tier.tierClass}`;
@@ -2166,20 +2593,25 @@ class ThunderCurrencyWars {
             <span class="strat-tier" style="color:${tier.color}">⚔️ ${tier.badge}</span>
             <span class="readiness-pill ${assess.cls}">${assess.txt}</span>
           </div>
-          <div class="strat-name" style="margin-top:5px">${tier.name}</div>
-          <div style="font-size:11.5px;color:#ffb3be;margin-top:4px;font-weight:700" class="num-tab">需求输出 ${formatCompactNum(reqDps)}/s · 血量×${tier.hpMult} · 火力×${tier.dmgMult}</div>
+          <div class="enc-stars-row">
+            <div class="strat-name">${tier.name}</div>
+            <span class="enc-stars" title="危险星级">${tier.stars || '★★★'}</span>
+          </div>
+          <div class="enc-affix-chip">${affix.icon} <b>敌方词条 · ${affix.name}</b>：${affix.desc}</div>
+          <div style="font-size:11px;color:#ffb3be;margin-top:5px;font-weight:700" class="num-tab">需求输出 ${formatCompactNum(reqDps)}/s · 血量×${(tier.hpMult * (affix.hpMult || 1)).toFixed(2)} · 火力×${tier.dmgMult}</div>
           <div class="pack-items-row">${rewards}</div>
-          <div class="strat-desc" style="margin-top:8px">${tierDesc}</div>
+          <div class="strat-desc" style="margin-top:7px">${tierDesc}</div>
         </div>
-        <div style="font-size:12px;font-weight:900;color:${tier.color}">选择此难度出击 →</div>
+        <div style="font-size:12px;font-weight:900;color:${tier.color}">接受悬赏立即出击 →</div>
       `;
       card.onclick = () => {
         this.activeEncounterTier = tier;
+        this.activeEncounterAffix = affix;
         this.hideModal('encounterModal');
         this.startWaveCombat();
       };
       grid.appendChild(card);
-    }
+    });
     this.showModal('encounterModal');
   }
 
@@ -2274,11 +2706,20 @@ class ThunderCurrencyWars {
       this.toast('请先派遣战机', '至少将 1 架战机拖入前台编队！');
       return;
     }
-    if (frontUnits.length === 0) {
-      // Auto move first backline to front so player always has a ship to fly!
-      const idx = this.back.findIndex(Boolean);
-      this.front[1] = this.back[idx];
-      this.back[idx] = null;
+    // Project best backline unit as temporary combat vanguard WITHOUT permanently mutating this.front / this.back!
+    let combatFront = frontUnits;
+    let combatBack = backUnits;
+    let tempVanguardDef = null;
+    if (combatFront.length === 0 && combatBack.length > 0) {
+      const ranked = [...combatBack].sort((a, b) => {
+        const da = UNIT_MAP[a.defId];
+        const db = UNIT_MAP[b.defId];
+        return (b.stars - a.stars) || ((db ? db.cost : 0) - (da ? da.cost : 0)) || (b.items.length - a.items.length);
+      });
+      const vanguard = ranked[0];
+      tempVanguardDef = UNIT_MAP[vanguard.defId] || null;
+      combatFront = [vanguard];
+      combatBack = combatBack.filter((u) => u.uid !== vanguard.uid);
     }
 
     // Check 50+ gold interest tycoon & full 10-ship squad achievements
@@ -2292,11 +2733,18 @@ class ThunderCurrencyWars {
     this.selectedSlot = null;
     this.selectedItemIdx = null;
     this.clearShopPreview();
+    this.clearUndoSell();
     this.clearNonAchToasts();
+    if (this.onboardingBubbleStage !== 'off') {
+      this.onboardingBubbleStage = 'off';
+      this.renderOnboardingBubble();
+    }
+    if (tempVanguardDef) {
+      this.toast('✈️ 临时前台领航', `前台空缺，已临时调度【${tempVanguardDef.name}】出击领航（战后自动归位后台）`);
+    }
     this.userPausedCombat = false;
     this.autoPausedCombat = false;
     this.syncPauseBtn(false);
-    const wasInTut = this.tutActive;
     if (this.tutActive) {
       this.finishTutorial(true);
     }
@@ -2304,12 +2752,6 @@ class ThunderCurrencyWars {
     this.phase = 'combat';
 
     this.setCombatView();
-    if (wasInTut || (this.showFirstCombatTip && this.stageIdx === 0)) {
-      this.showFirstCombatTip = false;
-      this.openCombatOnboardingTip();
-    } else {
-      this.closeCombatOnboardingTip();
-    }
     const { active } = this.computeSynergies();
     const stage = STAGES[this.stageIdx];
 
@@ -2317,12 +2759,14 @@ class ThunderCurrencyWars {
       stage,
       rank: this.runRank,
       encounterTier: this.activeEncounterTier,
+      encounterAffix: this.activeEncounterAffix,
       syns: active,
       globalBuffs: this.globalBuffs,
       env: this.env,
       gold: this.gold,
-      frontUnits: this.front.filter(Boolean),
-      backUnits: this.back.filter(Boolean),
+      cmdHp: this.cmdHp,
+      frontUnits: combatFront,
+      backUnits: combatBack,
     });
   }
 
@@ -2335,36 +2779,51 @@ class ThunderCurrencyWars {
     const roundGraze = Number(res.grazeCount) || 0;
     this.lastRoundGraze = roundGraze;
     this.totalGraze = (this.totalGraze || 0) + roundGraze;
+    this.totalAceGraze = (this.totalAceGraze || 0) + (Number(res.aceGrazeCount) || 0);
     this.lastDpsList = res.dpsList || [];
-    this.lastDpsStageLabel = `${stage.id} ${stage.name.replace(/^[🎁📦⚔️👑]\s*/, '')}`;
+    this.lastDpsStageLabel = `${stage.id} ${stripStagePrefix(stage.name)}`;
     this.lastDpsDuration = res.elapsed || stage.duration || 1;
     for (const d of res.dpsList) {
       if (!this.totalDamageMap[d.defId]) {
-        this.totalDamageMap[d.defId] = { name: d.name, dmg: 0 };
+        this.totalDamageMap[d.defId] = { defId: d.defId, name: d.name, icon: d.icon, stars: d.stars || 1, dmg: 0 };
       }
       this.totalDamageMap[d.defId].dmg += d.dmg;
+      this.totalDamageMap[d.defId].stars = Math.max(this.totalDamageMap[d.defId].stars || 1, d.stars || 1);
+      if (!this.totalDamageMap[d.defId].icon && d.icon) {
+        this.totalDamageMap[d.defId].icon = d.icon;
+      }
     }
 
-    // Mint gear passive round income
+    // Track real missed-interest moments (holding 7/8/9, 17/18/19... below cap!) for smart settlement recap
+    const interest = this.getCurrentInterest();
+    if (!this.globalBuffs.noInterest && interest < this.maxInterest && (this.gold % 10) >= 7) {
+      this.missedInterestCount = (this.missedInterestCount || 0) + 1;
+    }
+
+    // Mint / Goldcrown / Bountygun passive round income (deployed units only!)
     let mintGold = 0;
-    for (const x of this.getAllUnitsWithLoc()) {
-      for (const itId of x.unit.items) {
+    for (const u of [...this.front, ...this.back].filter(Boolean)) {
+      for (const itId of u.items) {
         if (ALL_ITEMS[itId] && ALL_ITEMS[itId].stats.roundGold) {
           mintGold += ALL_ITEMS[itId].stats.roundGold;
         }
       }
     }
 
-    const interest = this.getCurrentInterest();
     let streakBonus = 0;
     let cmdLoss = 0;
     let encExtraGold = 0;
+    let goblinGold = 0;
     const encTier = this.activeEncounterTier;
     this.activeEncounterTier = null;
+    this.activeEncounterAffix = null;
+    this.cachedEncounterStageId = null;
+    this.cachedEncounterAffixes = null;
 
     // Reward stages never punish commander HP even on timeout!
     const effectiveWin = res.won || stage.type === 'reward';
     this.lastDpsWon = effectiveWin;
+    let triggered3LossAirdrop = false;
 
     if (effectiveWin) {
       Platform.unlockAchievements('first_sortie');
@@ -2388,7 +2847,11 @@ class ThunderCurrencyWars {
         }
         if (encTier.rewardUnitCost > 0) {
           const minC = Math.min(5, encTier.rewardUnitCost + (stage.plane >= 3 ? 1 : 0));
-          const pool = UNITS.filter((u) => u.cost >= minC);
+          const maxC = encTier.rewardUnitCost >= 4 ? 5 : Math.min(4, minC + 1);
+          const maxed = this.getMaxed3StarDefIds();
+          const allTier = UNITS.filter((u) => u.cost >= minC && u.cost <= maxC);
+          const avail = allTier.filter((u) => !maxed.has(u.id));
+          const pool = avail.length > 0 ? avail : allTier;
           if (pool.length > 0) {
             const pick = pool[Math.floor(Math.random() * pool.length)];
             this.grantUnitSafely(pick.id);
@@ -2402,17 +2865,30 @@ class ThunderCurrencyWars {
     } else {
       this.streak = this.streak <= 0 ? this.streak - 1 : -1;
       streakBonus = getStreakGold(this.streak);
+      if (this.globalBuffs.goblinVault) {
+        streakBonus *= 2;
+        goblinGold = 6;
+        this.grantRandomBaseItem();
+      }
+      this.lastFailReason = res.failReason || 'shield';
+      if (res.bossRemainPct > 0) {
+        this.lastBossRemainPct = res.bossRemainPct;
+        this.lastBossName = res.bossName || (stage.boss ? stage.boss.name : '');
+      }
       const baseLoss = stage.type === 'boss'
         ? ECON.defeatCmdLossBase.boss
         : (stage.type === 'encounter' ? ECON.defeatCmdLossBase.encounter : ECON.defeatCmdLossBase.normal);
       const mult = encTier ? encTier.cmdLossMult : 1.0;
       cmdLoss = Math.max(6, Math.round(baseLoss * mult * (0.35 + res.remRatio * 0.65)));
       this.cmdHp = Math.max(0, this.cmdHp - cmdLoss);
+      if (this.cmdHp > 0 && this.streak <= -3 && Math.abs(this.streak) % 3 === 0) {
+        triggered3LossAirdrop = true;
+      }
       SFX.damage();
     }
 
     const winGold = effectiveWin ? (ECON.winBaseBonusGold + (this.globalBuffs.winGold || 0)) : 0;
-    const roundTotalGold = stage.baseGold + interest + streakBonus + res.goldEarned + mintGold + winGold + encExtraGold;
+    const roundTotalGold = stage.baseGold + interest + streakBonus + res.goldEarned + mintGold + winGold + encExtraGold + goblinGold;
     this.gold += roundTotalGold;
     this.totalGoldEarned += roundTotalGold;
 
@@ -2422,7 +2898,7 @@ class ThunderCurrencyWars {
       return;
     }
 
-    // Check final victory (cleared 3-10 Boss!)
+    // Check final victory (cleared 3-6 Boss!)
     if (res.won && this.stageIdx >= STAGES.length - 1) {
       this.finishRun(true);
       return;
@@ -2443,7 +2919,6 @@ class ThunderCurrencyWars {
     // Record true stage outcome before advancing roadmap!
     this.stageHistory[stage.id] = effectiveWin ? 'win' : 'lose';
 
-    // Advance stage (if lost to non-boss we still advance like Currency Wars; retry 3-10 final boss if alive!)
     const prevPlane = stage.plane;
     if (effectiveWin || this.stageIdx < STAGES.length - 1) {
       this.stageIdx = Math.min(STAGES.length - 1, this.stageIdx + 1);
@@ -2453,33 +2928,121 @@ class ThunderCurrencyWars {
     // Passive XP per round & refresh free rerolls
     this.gainXp(ECON.passiveXpPerRound, false);
     this.freeRerolls += this.freeRerollsPerRound;
+    let unlockedLockedShop = false;
     if (!this.shopLocked) {
       this.rollShop(true);
+    } else {
+      this.shopLocked = false;
+      unlockedLockedShop = true;
     }
 
     this.phase = 'prep';
+    SFX.setBgmMode('prep');
     this.userPausedCombat = false;
     this.autoPausedCombat = false;
     this.clearShopPreview();
     this.setPrepView();
     this.renderAll();
 
+    const parts = [];
+    if (stage.baseGold > 0) { parts.push(`基础${stage.baseGold}`); }
+    if (interest > 0) { parts.push(`利息${interest}`); }
+    if (winGold > 0) { parts.push(`胜场${winGold}`); }
+    if (streakBonus > 0) { parts.push(`${this.streak < 0 ? '连败' : '连胜'}${streakBonus}`); }
+    if (goblinGold > 0) { parts.push(`地精宝箱${goblinGold}+1散件`); }
+    if (mintGold > 0) { parts.push(`派息${mintGold}`); }
+    if (encExtraGold > 0) { parts.push(`悬赏${encExtraGold}`); }
+    if (res.goldEarned > 0) { parts.push(`拾取${res.goldEarned}`); }
+    const breakdown = parts.length > 0 ? `（${parts.join(' + ')}）` : '';
+    const failTag = res.failReason === 'shield' ? '护盾耗尽' : (res.failReason === 'timeout' ? '作战超时' : '未能清场');
     const summaryLine = effectiveWin
-      ? `收益 +${roundTotalGold} 星币（基础${stage.baseGold} + 利息${interest}${encExtraGold ? ` + 悬赏${encExtraGold}` : ''} + 拾取${res.goldEarned}）`
-      : `指挥官 -${cmdLoss} HP · 连败补偿 +${roundTotalGold} 星币`;
-    this.toast(effectiveWin ? `✅ ${stage.id} ${stage.type === 'reward' ? '奖励关满载而归！' : '战斗胜利！'}` : `⚠️ ${stage.id} 航道受挫`, summaryLine);
+      ? `收益 +${roundTotalGold} 星币${breakdown}${unlockedLockedShop ? ' · 锁定商店已保留并解锁' : ''}`
+      : `${failTag} · 指挥官 -${cmdLoss} HP · 补贴 +${roundTotalGold} 星币${breakdown}`;
+    this.toast(effectiveWin ? `✅ ${stage.id} ${stage.type === 'reward' ? '金库爆金满载而归！' : '战斗胜利！'}` : `⚠️ ${stage.id} 航道受挫（${failTag}）`, summaryLine);
+
+    if (triggered3LossAirdrop) {
+      this.pendingLossAirdrop = true;
+    }
 
     if (nextPlane > prevPlane) {
       this.scheduleRunSave(true);
-      this.showPlaneTransition(prevPlane, nextPlane);
+      this.showPlaneTransition(prevPlane, nextPlane, effectiveWin);
     } else if (stage.triggerStrategy) {
       this.pendingStrategyChoice = true;
       this.pendingStrategyPicks = null;
       this.openStrategyModal();
       this.scheduleRunSave(true);
+    } else if (this.pendingLossAirdrop) {
+      this.openLossAirdropModal();
+      this.scheduleRunSave(true);
     } else {
       this.scheduleRunSave(true);
     }
+  }
+
+  openLossAirdropModal() {
+    const lossCnt = Math.max(3, Math.abs(this.streak || 3));
+    document.getElementById('lossAirdropTitle').textContent = `🪂 ${lossCnt} 连败紧急军工空投 · 逆风收菜翻盘！`;
+    const grid = document.getElementById('lossAirdropGrid');
+    grid.innerHTML = '';
+
+    const options = [
+      {
+        id: 'adv_gear_drop',
+        tier: 'prismatic',
+        color: '#f472b6',
+        kicker: '⚙️ 战力立竿见影',
+        name: '战神神装急救箱',
+        desc: '立即空投 1 件随机战神进阶神装 + 1 件简易散件，直接武装核心主C瞬间锁血反杀！',
+        cta: '领取成品神装 + 散件 →',
+        apply: () => {
+          const advId = this.grantRandomAdvItem();
+          const baseId = this.grantRandomBaseItem();
+          const advName = ADV_ITEMS[advId]?.name || '进阶神装';
+          const baseName = BASE_ITEMS[baseId]?.name || '简易散件';
+          return `空投到账：【${advName}】+【${baseName}】已存入军械库！`;
+        },
+      },
+      {
+        id: 'gold_roll_drop',
+        tier: 'gold',
+        color: '#ffe08a',
+        kicker: '🪙 经济梭哈翻盘',
+        name: '军工黑市翻盘基金',
+        desc: '立即获得 +12 星币 + 3 次免费刷新商店！立刻大搜追二追三或拉人口翻盘！',
+        cta: '领取 +12 星币 + 3 免费刷 →',
+        apply: () => {
+          this.gold += 12;
+          this.totalGoldEarned += 12;
+          this.freeRerolls += 3;
+          return '空投到账：+12 星币 + 3 次免费刷新！祝你一把搜出三星战神！';
+        },
+      },
+    ];
+
+    for (const opt of options) {
+      const card = document.createElement('button');
+      card.className = `strat-card tier-${opt.tier}`;
+      card.innerHTML = `
+        <div>
+          <div class="strat-tier" style="color:${opt.color}">${opt.kicker}</div>
+          <div class="strat-name" style="margin-top:5px">${opt.name}</div>
+          <div class="strat-desc" style="margin-top:9px">${opt.desc}</div>
+        </div>
+        <div style="font-size:12px;font-weight:900;color:${opt.color}">${opt.cta}</div>
+      `;
+      card.onclick = () => {
+        const msg = opt.apply();
+        this.pendingLossAirdrop = false;
+        SFX.craft();
+        this.hideModal('lossAirdropModal');
+        this.renderAll();
+        this.scheduleRunSave(true);
+        this.toast('🪂 紧急军工空投已领取！', msg);
+      };
+      grid.appendChild(card);
+    }
+    this.showModal('lossAirdropModal');
   }
 
   openStrategyModal() {
@@ -2537,6 +3100,9 @@ class ThunderCurrencyWars {
         this.renderAll();
         this.scheduleRunSave(true);
         this.toast(`📊 激活策略 · ${st.name}`, customToast || st.desc);
+        if (this.pendingLossAirdrop) {
+          this.openLossAirdropModal();
+        }
       };
       grid.appendChild(card);
     }
@@ -2545,10 +3111,13 @@ class ThunderCurrencyWars {
 
   finishRun(won) {
     this.clearNonAchToasts();
+    this.clearUndoSell();
     this.phase = 'settle';
+    SFX.setBgmMode('home');
     this.runInitialized = false;
     this.pendingStrategyChoice = false;
     this.pendingStrategyPicks = null;
+    this.pendingLossAirdrop = false;
     if (this.runSaveDebounceTimer) {
       clearTimeout(this.runSaveDebounceTimer);
       this.runSaveDebounceTimer = null;
@@ -2570,10 +3139,6 @@ class ThunderCurrencyWars {
         Platform.unlockAchievements('perfect_victory');
       }
 
-      // Authentic HSR Currency Wars Squad HP Promotion Tiers:
-      // HP >= 70 -> +3 (below A6) / +2 (A6) / +1 (A7-A8)
-      // HP >= 40 -> +2 (below A6) / +1 (A6+)
-      // HP < 40  -> +1
       const pt = ECON.rankPromoThresholds || { highHp: 70, midHp: 40, highJumpMaxRankIdx: 15, midJumpMaxRankIdx: 18 };
       let step = 1;
       if (this.cmdHp >= pt.highHp && oldRankIdx <= pt.highJumpMaxRankIdx) {
@@ -2588,70 +3153,212 @@ class ThunderCurrencyWars {
         prof.rankReachedAt = Date.now();
         promoMsg = step >= 3
           ? '🔥 剩血 ≥70 完美制霸 · 星铁连跳 +3 职级！'
-          : (step === 2 ? '✨ 剩血 ≥40 强势通关 · 连跳 +2 职级！' : '🎉 通关三大星海位面 · 职级晋升 +1！');
+          : (step === 2 ? '✨ 剩血 ≥40 强势通关 · 连跳 +2 职级！' : '🎉 通关黄金 18 关 · 职级晋升 +1！');
         SFX.rankUp();
       } else {
         promoMsg = '👑 已登顶全服最高职级 A8 财富造物主·20阶！';
         SFX.rankUp();
       }
-    } else if (this.stageIdx >= 10 && oldRankIdx <= 6) {
-      // Friendly early progression for A1~A2 players clearing at least Plane 1 (10 stages)
-      prof.rankPoints = (prof.rankPoints || 0) + (this.stageIdx >= 20 ? 2 : 1);
-      if (prof.rankPoints >= 2) {
-        prof.rankPoints = 0;
-        newRankIdx = Math.min(RANKS.length, oldRankIdx + 1);
-        prof.maxRankIdx = newRankIdx;
-        prof.rankReachedAt = Date.now();
-        promoMsg = '✨ 累计位面功勋达标 · 职级晋升 +1！';
-        SFX.rankUp();
-      } else {
-        promoMsg = '已累积 1/2 位面功勋（战败永不掉段，下局继续冲分！）';
+    } else if (oldRankIdx <= 6) {
+      // Friendly early progression for A1~A2 players who defeated Plane 1 (1-6) / Plane 2 (2-6) Boss!
+      const bossesDefeated = (this.stageHistory['1-6'] === 'win' ? 1 : 0) + (this.stageHistory['2-6'] === 'win' ? 1 : 0);
+      if (bossesDefeated > 0) {
+        prof.rankPoints = (prof.rankPoints || 0) + bossesDefeated;
+        if (prof.rankPoints >= 2) {
+          prof.rankPoints = 0;
+          newRankIdx = Math.min(RANKS.length, oldRankIdx + 1);
+          prof.maxRankIdx = newRankIdx;
+          prof.rankReachedAt = Date.now();
+          promoMsg = '✨ 累计位面功勋达标 · 职级晋升 +1！';
+          SFX.rankUp();
+        } else {
+          promoMsg = '已累积 1/2 位面功勋（战败永不掉段，下局继续冲分！）';
+        }
       }
     }
 
-    // Rank milestone achievements
     if (prof.maxRankIdx >= 13) { Platform.unlockAchievements('rank_purple_gold'); }
     if (prof.maxRankIdx >= 19) { Platform.unlockAchievements('rank_emperor'); }
     if (prof.maxRankIdx >= 22) { Platform.unlockAchievements('rank_creator'); }
 
-    // Find MVP fighter (whole run + deployed squad fallback!)
-    let mvpName = '雷霆编队';
-    let mvpDefId = null;
-    let bestDmg = 0;
-    for (const [defId, v] of Object.entries(this.totalDamageMap)) {
-      if (v.dmg > bestDmg) {
-        bestDmg = v.dmg;
-        mvpName = v.name;
-        mvpDefId = defId;
-      }
-    }
+    // Build sorted TOP5 Total Damage list across the whole run!
+    const dmgEntries = Object.entries(this.totalDamageMap || {})
+      .map(([defId, v]) => {
+        const def = UNIT_MAP[defId];
+        return {
+          defId,
+          name: v.name || (def ? def.name : defId),
+          icon: v.icon || (def ? def.icon : 'ic_p01'),
+          stars: v.stars || 1,
+          dmg: v.dmg || 0,
+        };
+      })
+      .filter((x) => x.dmg > 0)
+      .sort((a, b) => b.dmg - a.dmg);
 
-    // Save Cloud Progress & Submit Strict Rank Score to Qingzhou Leaderboard!
+    const mvpEntry = dmgEntries[0] || null;
+    const mvpName = mvpEntry ? mvpEntry.name : '雷霆编队';
+    const mvpDefId = mvpEntry ? mvpEntry.defId : null;
+    const bestDmg = mvpEntry ? mvpEntry.dmg : 0;
+
     const note = won ? `剩血${this.cmdHp} · MVP:${mvpName}` : `止步${STAGES[this.stageIdx].id}`;
     Platform.saveProgress();
     const submitted = Platform.submitRankScore(note);
     this.refreshProfileDisplays();
     this.refreshStartResumeButton();
+    this.renderTopBar();
 
-    // Render Settlement Modal
     const curStage = STAGES[this.stageIdx] || STAGES[0];
-    const cleanStageName = curStage.name.replace(/^[🎁📦⚔️👑]\s*/, '');
+    const cleanStageName = stripStagePrefix(curStage.name);
     const reachedStages = won ? STAGES.length : Math.min(STAGES.length, this.stageIdx + 1);
     const oldR = getRankByIdx(oldRankIdx);
     const newR = getRankByIdx(prof.maxRankIdx);
     const banner = document.getElementById('settleBanner');
     banner.className = `settle-banner ${won ? 'win' : 'lose'}`;
-    document.getElementById('settleTitle').textContent = won ? '🏆 三大位面全通 · 星海制霸！' : '💥 舰队撤离 · 货币复盘结算';
+    document.getElementById('settleTitle').textContent = won ? '🏆 三大位面全通 · 星海制霸！' : '💥 舰队撤离 · 深度复盘结算';
     document.getElementById('settleSub').textContent = won
-      ? `全通 ${STAGES.length}/${STAGES.length} 关并击败摩根虚空主宰，MVP 核心输出：${mvpName}！`
+      ? `全通黄金 ${STAGES.length}/${STAGES.length} 关击溃摩根虚空主宰，MVP 核心输出：${mvpName}！`
       : `止步 ${curStage.id} ${cleanStageName}（已推进 ${reachedStages}/${STAGES.length} 关）· 本局 MVP：${mvpName}！`;
 
     document.getElementById('settlePromoTag').textContent = promoMsg;
-    document.getElementById('settleRankTransition').textContent = newRankIdx > oldRankIdx
-      ? `${oldR.title}  ➜  ${newR.title}`
-      : `${newR.title}（榜分 ${submitted.score}）`;
+    const transEl = document.getElementById('settleRankTransition');
+    const promoBox = document.getElementById('rankPromoBox');
+    if (this.promoAnimTimer) {
+      clearInterval(this.promoAnimTimer);
+      this.promoAnimTimer = null;
+    }
+    if (newRankIdx > oldRankIdx) {
+      // Multi-Step Rank Promotion Animation!
+      const steps = newRankIdx - oldRankIdx;
+      let curStep = 0;
+      transEl.textContent = `${oldR.title}  ➜  ${getRankByIdx(oldRankIdx + 1).title}`;
+      if (steps > 1) {
+        this.promoAnimTimer = setInterval(() => {
+          curStep++;
+          const targetIdx = Math.min(newRankIdx, oldRankIdx + curStep);
+          const rCur = getRankByIdx(targetIdx);
+          transEl.textContent = `${oldR.title}  ➜  ${rCur.title}${curStep < steps ? ' ⬆️' : ' ✨'}`;
+          if (promoBox) {
+            promoBox.classList.remove('promo-step-flash');
+            void promoBox.offsetWidth;
+            promoBox.classList.add('promo-step-flash');
+          }
+          SFX.buy();
+          if (curStep >= steps) {
+            clearInterval(this.promoAnimTimer);
+            this.promoAnimTimer = null;
+          }
+        }, 380);
+      } else if (promoBox) {
+        promoBox.classList.remove('promo-step-flash');
+        void promoBox.offsetWidth;
+        promoBox.classList.add('promo-step-flash');
+      }
+    } else {
+      transEl.textContent = `${newR.title}（榜分 ${submitted.score}）`;
+    }
     document.getElementById('settleCloudNote').textContent =
       `已保存云端进度并上报排行榜（当前段位：${newR.title} · 同段位先达者排名更高）`;
+
+    // Smart Death-Cause / Regret Hooks driven by REAL run telemetry!
+    const hookHost = document.getElementById('settleHookCard');
+    if (hookHost) {
+      const hooks = [];
+      // 1. Check closest near-3★ or near-2★ high-cost unit!
+      const ownedDefs = Array.from(new Set(this.getAllUnitsWithLoc().map((x) => x.unit.defId)));
+      let bestNear = null;
+      for (const dId of ownedDefs) {
+        const eq = this.getOwnedEquivCopies(dId);
+        const uDef = UNIT_MAP[dId];
+        if (!uDef) { continue; }
+        if (eq === 8 || eq === 7) {
+          const prio = (eq === 8 ? 100 : 60) + uDef.cost * 8;
+          if (!bestNear || prio > bestNear.prio) {
+            bestNear = { prio, text: `💔 差临门一脚：机库已有 <b>${eq}/9</b>，仅差 <b>${9 - eq} 张</b>即可合出 <b>3★ ${uDef.name}</b>！` };
+          }
+        } else if (eq === 2 && uDef.cost >= 4) {
+          const prio = 40 + uDef.cost * 5;
+          if (!bestNear || prio > bestNear.prio) {
+            bestNear = { prio, text: `💔 听牌遗憾：机库已有 <b>2/3</b>，仅差 <b>1 张</b>即可合出 <b>2★ ${uDef.name}</b>！` };
+          }
+        }
+      }
+      if (!won && this.lastBossRemainPct > 0 && this.lastBossName) {
+        hooks.push(`🔥 决战惜败：<b>${this.lastBossName}</b> 仅剩 <b>${this.lastBossRemainPct}%</b> 血量，差一点点就能当场击溃！`);
+      }
+      if (bestNear) {
+        hooks.push(bestNear.text);
+      }
+      if (this.missedInterestCount >= 2 && !this.globalBuffs.noInterest) {
+        hooks.push(`🪙 经济复盘：本局共有 <b>${this.missedInterestCount}</b> 个回合距下一档利息仅差 1~3 星币，卡整十存款可多滚巨额复利！`);
+      }
+      if (!won) {
+        if (this.lastFailReason === 'shield') {
+          hooks.push('🛡️ 战败诊断：编队护盾被密集弹幕击穿——下局优先合【绝对壁垒核心/原力月光护盾】，或拖拽激活「👑 王牌手操」躲弹擦弹！');
+        } else if (this.lastFailReason === 'timeout') {
+          hooks.push('⚡ 战败诊断：作战超时未能清场——下局优先追出核心 3★ 主C 并锻造【弑神重炮/反重力推进器】拉高爆发！');
+        }
+      } else {
+        const nextR = getRankByIdx(Math.min(RANKS.length, prof.maxRankIdx + 1));
+        if (prof.maxRankIdx < RANKS.length) {
+          hooks.push(`🚀 乘胜追击：距离下一职级 <b>${nextR.title}</b> 仅一步之遥，趁手感火热再来一局连跳冲榜！`);
+        }
+        if ((this.totalAceGraze || 0) > 0) {
+          hooks.push(`👑 王牌操作高光：本局触发 <b>${this.totalAceGraze} 次</b>王牌手操擦弹，打出极致暴击压制！`);
+        }
+      }
+
+      if (hooks.length > 0) {
+        hookHost.style.display = 'block';
+        hookHost.className = `settle-hook-card${won ? ' win-hook' : ''}`;
+        hookHost.innerHTML = `
+          <div class="sh-title">${won ? '✨ 制霸高光与冲段预告' : '🔥 精准战局复盘 · 差一点就翻盘！'}</div>
+          <div class="sh-list">${hooks.slice(0, 3).map((h) => `<div class="sh-item">${h}</div>`).join('')}</div>
+        `;
+      } else {
+        hookHost.style.display = 'none';
+      }
+    }
+
+    // Animated TOP5 Total Damage Progress Bars!
+    const top5Host = document.getElementById('settleDpsTop5');
+    if (top5Host) {
+      const top5 = dmgEntries.slice(0, 5);
+      if (top5.length > 0) {
+        const totalAll = Math.max(1, dmgEntries.reduce((s, d) => s + d.dmg, 0));
+        const maxOne = Math.max(1, top5[0].dmg);
+        top5Host.style.display = 'block';
+        top5Host.innerHTML = `
+          <div class="sd-hdr">
+            <span>📊 全场总输出 TOP ${top5.length}</span>
+            <span class="num-tab" style="font-size:11px;color:var(--text-soft)">总伤害 ${formatCompactNum(totalAll)}</span>
+          </div>
+          ${top5.map((d, idx) => {
+            const pct = Math.max(4, Math.round((d.dmg / maxOne) * 100));
+            const share = Math.round((d.dmg / totalAll) * 100);
+            return `
+              <div class="sd-row ${idx === 0 ? 'top1' : ''}">
+                <div class="sd-top">
+                  <span class="sd-name"><img src="${ASSETS[d.icon]}" />${idx === 0 ? '👑 ' : `#${idx + 1} `}${d.name} <small style="color:var(--gold)">${'★'.repeat(d.stars)}</small></span>
+                  <strong class="num-tab" style="color:${idx === 0 ? 'var(--gold)' : 'var(--text)'}">${formatCompactNum(d.dmg)} <small style="color:var(--muted)">(${share}%)</small></strong>
+                </div>
+                <div class="sd-track"><div class="sd-fill" data-target-w="${pct}%"></div></div>
+              </div>
+            `;
+          }).join('')}
+        `;
+        // Trigger smooth staggered bar fill animation!
+        setTimeout(() => {
+          top5Host.querySelectorAll('.sd-fill').forEach((bar, i) => {
+            setTimeout(() => {
+              bar.style.width = bar.getAttribute('data-target-w') || '0%';
+            }, i * 85);
+          });
+        }, 120);
+      } else {
+        top5Host.style.display = 'none';
+      }
+    }
 
     const firstStatHtml = won
       ? `<div class="s-stat"><div class="sl">剩余指挥官HP</div><div class="sv">${this.cmdHp}</div></div>`
@@ -2751,12 +3458,16 @@ class ThunderCurrencyWars {
 
   // ==================== VIEW & RENDERING ====================
 
-  showPlaneTransition(fromPlane, toPlane) {
+  showPlaneTransition(fromPlane, toPlane, bossDefeated = true) {
     const prevInfo = PLANE_DIFF[fromPlane] || PLANE_DIFF[1];
     const nextInfo = PLANE_DIFF[toPlane] || PLANE_DIFF[2];
     const el = document.getElementById('planeCutscene');
     el.style.backgroundImage = `url(${ASSETS[nextInfo.bg]})`;
-    document.getElementById('csClearedBadge').textContent = `✓ ${prevInfo.name} 已征服`;
+    const badgeEl = document.getElementById('csClearedBadge');
+    badgeEl.className = bossDefeated ? 'cs-cleared' : 'cs-cleared forced';
+    badgeEl.textContent = bossDefeated
+      ? `✓ ${prevInfo.name} 已征服`
+      : `⚠️ ${prevInfo.name} 强行突围（首领未击溃）`;
     document.getElementById('csNextTitle').textContent = nextInfo.name;
     document.getElementById('csBossImg').src = ASSETS[nextInfo.bossSprite];
     document.getElementById('csDiffCard').innerHTML = `
@@ -2765,7 +3476,7 @@ class ThunderCurrencyWars {
       <div style="color:var(--primary-bright);margin-top:3px">本阶段终极首领：<b>${nextInfo.bossName}</b> · 补给与悬赏掉落全面升级！</div>
     `;
     SFX.warpTransition();
-    if (toPlane >= 3) {
+    if (toPlane >= 3 && bossDefeated) {
       Platform.unlockAchievements('plane_three_arrival');
     }
     el.classList.add('show');
@@ -2787,6 +3498,9 @@ class ThunderCurrencyWars {
     document.getElementById('planeCutscene').classList.remove('show');
     this.syncModalBodyState();
     this.syncCombatAutoPause();
+    if (this.phase === 'prep' && this.pendingLossAirdrop) {
+      this.openLossAirdropModal();
+    }
   }
 
   syncPauseBtn(paused) {
@@ -2799,19 +3513,23 @@ class ThunderCurrencyWars {
     btn.title = paused ? '快捷键 [P]：继续战斗' : '快捷键 [P]：暂停战斗';
   }
 
-  updateCombatPilotHint(isManual = false) {
+  updateCombatPilotHint(isManual = false, aceCritBonus = 0, shiftPrecision = false) {
     const el = document.getElementById('combatPilotHint');
     if (!el) {
       return;
     }
     const active = Boolean(isManual);
+    const critPct = Math.round((aceCritBonus || 0) * 100);
     el.classList.toggle('manual-active', active);
-    if (active) {
-      el.textContent = '🎮 手动接管中';
+    el.classList.toggle('ace-active', active);
+    if (shiftPrecision) {
+      el.textContent = critPct > 0 ? `🎯 精密微调 · 暴击+${critPct}%` : '🎯 Shift 精密微调中';
+    } else if (active) {
+      el.textContent = critPct > 0 ? `👑 王牌手操 · 暴击+${critPct}%` : '👑 王牌手操 · 擦弹爆币';
     } else if (window.innerWidth <= 920) {
-      el.textContent = '按住屏幕滑动走位';
+      el.textContent = '🤖 领航 · 滑动触发王牌手操';
     } else {
-      el.textContent = '可随时拖拽/WASD接管';
+      el.textContent = '🤖 领航 · 拖拽/WASD触发王牌手操';
     }
   }
 
@@ -2820,7 +3538,7 @@ class ThunderCurrencyWars {
       this.autoPausedCombat = false;
       return;
     }
-    const shouldAutoPause = Boolean(document.hidden || this.hasOpenModal());
+    const shouldAutoPause = Boolean(document.hidden || this.hasOpenModal() || this.openDrawer);
     if (shouldAutoPause) {
       if (!this.combat.paused) {
         this.autoPausedCombat = true;
@@ -2878,12 +3596,37 @@ class ThunderCurrencyWars {
     const btnMobIns = document.getElementById('btnMobInspect');
     if (btnMobIns) { btnMobIns.textContent = '📊 实时 DPS'; }
     this.updateCombatPilotHint(false);
+    this._hudSupKey = '';
+    this._hudDpsKey = '';
+    this._hudDpsNodes = new Map();
     document.getElementById('rightPanelBody').innerHTML = '<div class="dps-empty-card">🚀 编队已进入航道，实时输出统计中...</div>';
+  }
+
+  renderOnboardingBubble() {
+    const el = document.getElementById('onboardingBubble');
+    const txt = document.getElementById('onboardingBubbleText');
+    if (!el || !txt) {
+      return;
+    }
+    if (this.phase !== 'prep' || this.tutActive || this.onboardingBubbleStage === 'off' || this.stageIdx > 0) {
+      el.style.display = 'none';
+      return;
+    }
+    if (this.onboardingBubbleStage === 'buy_2star') {
+      txt.innerHTML = '⚡ <b>开局15秒爽升星</b>：下方商店已刷出第 3 张<b>【雷霆突击】</b>，点一下直接三合一金光炸裂 <b>2★</b>！';
+      el.style.display = 'flex';
+    } else if (this.onboardingBubbleStage === 'launch_1_1') {
+      txt.innerHTML = '🚀 <b>2★ 战机已就绪！</b>按 <code>Space</code> 或点右下角<b>出击迎战</b>，首战爽赢后 1-2 金库狂喷金币雨！';
+      el.style.display = 'flex';
+    } else {
+      el.style.display = 'none';
+    }
   }
 
   renderAll() {
     this.renderTopBar();
     this.renderScout();
+    this.renderOnboardingBubble();
     this.renderBoard();
     this.renderSynergies();
     this.renderEquipment();
@@ -2906,7 +3649,7 @@ class ThunderCurrencyWars {
     }
 
     document.getElementById('topStageId').textContent = stage.id;
-    document.getElementById('topStageName').textContent = stage.name.replace(/^[🎁📦⚔️👑]\s*/, '');
+    document.getElementById('topStageName').textContent = stripStagePrefix(stage.name);
     document.getElementById('topEnvIcon').textContent = this.env.icon;
     document.getElementById('topEnvName').textContent = this.env.name;
     const stratCntEl = document.getElementById('topStratCount');
@@ -2923,11 +3666,12 @@ class ThunderCurrencyWars {
     document.getElementById('topHpBarFill').style.width = `${hpPct}%`;
     document.getElementById('topHpBox').classList.toggle('low-hp', this.cmdHp <= 35);
 
-    // Gold + 5-Pip Visual Interest Gauge (HSR Currency Wars Signature!)
+    // Gold + 5-Pip Visual Interest Gauge (handles all_in_gamble no-interest rule cleanly!)
     const curInt = this.getCurrentInterest();
+    const noInt = Boolean(this.globalBuffs && this.globalBuffs.noInterest);
     document.getElementById('topGold').textContent = this.gold;
-    document.getElementById('topInterest').textContent = `+${curInt}息`;
-    const pipCount = Math.max(5, this.maxInterest);
+    document.getElementById('topInterest').textContent = noInt ? '🚫无息' : `+${curInt}息`;
+    const pipCount = noInt ? 0 : Math.max(5, this.maxInterest);
     document.getElementById('topInterestPips').innerHTML = Array.from({ length: pipCount }, (_, i) => (
       `<span class="int-pip ${i < curInt ? 'lit' : ''}"></span>`
     )).join('');
@@ -2940,13 +3684,15 @@ class ThunderCurrencyWars {
         <span class="num-tab">+${inc.total} 币</span>
       </div>
       <div class="inc-row"><span>关卡基础工资</span><b class="num-tab">+${inc.base}</b></div>
-      <div class="inc-row"><span>存款利息（每10币+1，上限+${this.maxInterest}）</span><b class="num-tab txt-ok">+${inc.interest}</b></div>
+      <div class="inc-row"><span>${noInt ? '存款利息（孤注一掷已关闭）' : `存款利息（每10币+1，上限+${this.maxInterest}）`}</span><b class="num-tab txt-ok">${noInt ? '0' : `+${inc.interest}`}</b></div>
       <div class="inc-row"><span>胜利 / 连胜奖励</span><b class="num-tab">+${inc.winGold + inc.streakGold}</b></div>
-      ${inc.mintGold > 0 ? `<div class="inc-row"><span>印钞核心派息</span><b class="num-tab txt-gold">+${inc.mintGold}</b></div>` : ''}
+      ${inc.mintGold > 0 ? `<div class="inc-row"><span>印钞 / 金冠派息</span><b class="num-tab txt-gold">+${inc.mintGold}</b></div>` : ''}
       <div class="inc-divider"></div>
-      <div class="inc-next-hint">${inc.needForNextInterest > 0
-        ? `💡 再存 <b>${inc.needForNextInterest}</b> 星币即可升至 <b>+${inc.interest + 1} 息</b>！`
-        : `✨ 已吃满当前最高利息（+${this.maxInterest} 币/轮）！`}</div>
+      <div class="inc-next-hint">${noInt
+        ? '🎲 孤注一掷生效中：刷新仅 1 星币，无需存钱，每回合拉满梭哈追三！'
+        : (inc.needForNextInterest > 0
+          ? `💡 再存 <b>${inc.needForNextInterest}</b> 星币即可升至 <b>+${inc.interest + 1} 息</b>！`
+          : `✨ 已吃满当前最高利息（+${this.maxInterest} 币/轮）！`)}</div>
     `;
 
     // Conditional Streak Pill: ONLY shown when |streak| >= 1 (zero clutter at 0 streak!)
@@ -2961,16 +3707,16 @@ class ThunderCurrencyWars {
       stEl.style.display = 'inline-flex';
       if (this.streak >= 2) {
         stEl.className = 'streak-box';
-        stEl.textContent = `🔥 ${this.streak}连胜 +${stGold}币`;
+        stEl.innerHTML = `<span class="lbl-full">🔥 ${this.streak}连胜 +${stGold}币</span><span class="lbl-short">🔥${this.streak} +${stGold}</span>`;
       } else if (this.streak === 1) {
         stEl.className = 'streak-box mild';
-        stEl.textContent = '🔥 1连胜';
+        stEl.innerHTML = '<span class="lbl-full">🔥 1连胜</span><span class="lbl-short">🔥1</span>';
       } else if (this.streak === -1) {
         stEl.className = 'streak-box loss mild';
-        stEl.textContent = '💧 1连败';
+        stEl.innerHTML = '<span class="lbl-full">💧 1连败</span><span class="lbl-short">💧1</span>';
       } else {
         stEl.className = 'streak-box loss';
-        stEl.textContent = `💧 ${Math.abs(this.streak)}连败 +${stGold}币`;
+        stEl.innerHTML = `<span class="lbl-full">💧 ${Math.abs(this.streak)}连败 +${stGold}币</span><span class="lbl-short">💧${Math.abs(this.streak)} +${stGold}</span>`;
       }
     }
 
@@ -2979,10 +3725,10 @@ class ThunderCurrencyWars {
     if (this.activeGuideId) {
       const g = GUIDE_COMPS.find((c) => c.id === this.activeGuideId);
       guideBtn.className = 'guide-pill tracking';
-      guideTxt.textContent = g ? `⭐ ${g.name.slice(0, 6)}` : '⭐ 攻略追踪中';
+      guideTxt.innerHTML = `<span class="lbl-full">${g ? `⭐ ${g.name.slice(0, 6)}` : '⭐ 攻略追踪中'}</span><span class="lbl-short">⭐攻略</span>`;
     } else {
       guideBtn.className = 'guide-pill';
-      guideTxt.textContent = '阵容攻略';
+      guideTxt.innerHTML = '<span class="lbl-full">阵容攻略</span><span class="lbl-short">攻略</span>';
     }
   }
 
@@ -3054,7 +3800,7 @@ class ThunderCurrencyWars {
       normal: stage.triggerStrategy ? '📊 策略战' : '🛸 常规战',
     };
     badge.textContent = badgeLabels[stage.type] || '🛸 常规战';
-    document.getElementById('scoutTitle').textContent = `${stage.id} ${stage.name.replace(/^[🎁📦⚔️👑]\s*/, '')}`;
+    document.getElementById('scoutTitle').textContent = `${stage.id} ${stripStagePrefix(stage.name)}`;
 
     // Human-readable reward summary instead of obscure raw multipliers!
     const rewardLabel = stage.rewardItem === 'adv'
@@ -3201,9 +3947,17 @@ class ThunderCurrencyWars {
         }
         const isItemTarget = activeItemIdx !== null && unit;
         let cls = 'unit-slot';
+        let isJustMerged = false;
         if (unit) {
           const def = UNIT_MAP[unit.defId];
           cls += ` occupied cost-${def.cost}`;
+          if (unit.stars >= 3) {
+            cls += ' star-3';
+          }
+          if (this.justMergedUid === unit.uid && (Date.now() - this.justMergedAt) < 750) {
+            cls += ' merge-pop-2';
+            isJustMerged = true;
+          }
           if (this.hoveredSynergyId && def.synergies.includes(this.hoveredSynergyId)) {
             cls += ' syn-highlight';
           }
@@ -3248,6 +4002,7 @@ class ThunderCurrencyWars {
               : '');
 
           slot.innerHTML = `
+            ${isJustMerged ? '<div class="merge-pulse-ring"></div>' : ''}
             <span class="slot-stars ${unit.stars >= 3 ? 's3' : ''}">${'★'.repeat(unit.stars)}</span>
             ${posBadge}
             <img class="slot-sprite" src="${ASSETS[def.sprite]}" alt="${def.name}" />
@@ -3338,7 +4093,12 @@ class ThunderCurrencyWars {
         slot.oncontextmenu = (e) => {
           e.preventDefault();
           if (unit) {
-            this.sellSelectedUnit({ zone, idx });
+            // Right-click NEVER accidentally sells! Selects & inspects unit details cleanly.
+            this.clearShopPreview();
+            this.rightPanelTab = 'inspect';
+            this.selectedSlot = { zone, idx };
+            this.inspectedUnit = unit;
+            this.syncSelectionOnly();
           }
         };
         host.appendChild(slot);
@@ -3412,6 +4172,7 @@ class ThunderCurrencyWars {
     const displaySyns = this.showAllSynergies ? [...primarySyns, ...hiddenSyns] : primarySyns;
 
     const host = document.getElementById('synList');
+    const prevSynScroll = host.scrollTop;
     host.innerHTML = '';
     for (const { syn, count, level, tracked } of displaySyns) {
       const div = document.createElement('div');
@@ -3458,7 +4219,32 @@ class ThunderCurrencyWars {
       };
       host.appendChild(foldBtn);
     }
+    host.scrollTop = prevSynScroll;
     host.onmouseleave = () => this.setSynergyHoverHighlight(null);
+
+    // Populate Mobile Compact Synergy Strip right above the board (<=920px)!
+    const mobStrip = document.getElementById('mobSynStrip');
+    if (mobStrip) {
+      const synShortNames = {
+        federation: '联邦', alien: '异种', phoenix: '凤凰', frost: '零度', night: '暗夜',
+        mars: '战神', laser: '激光', barrage: '弹幕', overdrive: '暴走', wealth: '财富',
+      };
+      const stripItems = primarySyns.slice(0, 8);
+      if (stripItems.length === 0) {
+        mobStrip.innerHTML = '<span class="mob-syn-chip">✦ 上阵战机激活星海羁绊</span>';
+      } else {
+        mobStrip.innerHTML = '';
+        for (const { syn, count, level } of stripItems) {
+          const nextLv = syn.levels.find((lv) => lv > count) || syn.levels[syn.levels.length - 1];
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `mob-syn-chip${level >= syn.levels.length ? ' max-tier' : (level > 0 ? ' active' : '')}`;
+          chip.innerHTML = `<i style="background:${syn.color}"></i><span>${synShortNames[syn.id] || syn.name.slice(0, 2)}</span><strong class="num-tab">${count}/${nextLv}</strong>`;
+          chip.onclick = () => this.openSynergyModal(syn.id);
+          mobStrip.appendChild(chip);
+        }
+      }
+    }
   }
 
   setSynergyHoverHighlight(synId) {
@@ -3570,6 +4356,7 @@ class ThunderCurrencyWars {
 
   renderEquipment() {
     const grid = document.getElementById('equipGrid');
+    const prevEquipScroll = grid.scrollTop;
     grid.innerHTML = '';
     const cntTxt = document.getElementById('armoryCountTxt');
     if (cntTxt) { cntTxt.textContent = `(${this.items.length})`; }
@@ -3655,7 +4442,13 @@ class ThunderCurrencyWars {
             return;
           }
           this.selectedSlot = null;
-          this.selectedItemIdx = this.selectedItemIdx === i ? null : i;
+          const nextSelected = this.selectedItemIdx === i ? null : i;
+          this.selectedItemIdx = nextSelected;
+          const wasMobileArmory = window.innerWidth <= 920 && this.openDrawer === 'armory';
+          if (nextSelected !== null && wasMobileArmory) {
+            this.closeMobileDrawer();
+            this.toast('⚙️ 已选中装备', '点击棋盘战机穿戴（点空白取消）');
+          }
           this.renderEquipment();
           this.renderBoard();
         };
@@ -3714,6 +4507,7 @@ class ThunderCurrencyWars {
     } else {
       tip.textContent = '拖至战机穿戴 · 2 件散件自动合成神装';
     }
+    grid.scrollTop = prevEquipScroll;
   }
 
   renderShop() {
@@ -3734,8 +4528,9 @@ class ThunderCurrencyWars {
       : `<span class="lbl-full">⬆️ 升级 (${xpCost}币)</span><span class="lbl-short">⬆️ 升级(${xpCost}币)</span><span class="kbd-hint"> [F]</span>`;
     btnXp.disabled = this.level >= 10 || this.gold < xpCost;
 
-    document.getElementById('rerollCostTxt').textContent = this.freeRerolls > 0 ? `免费 ×${this.freeRerolls}` : `${ECON.rerollCost} 星币`;
-    document.getElementById('btnReroll').disabled = this.freeRerolls <= 0 && this.gold < ECON.rerollCost;
+    const rerollCost = this.getRerollCost();
+    document.getElementById('rerollCostTxt').textContent = this.freeRerolls > 0 ? `免费 ×${this.freeRerolls}` : `${rerollCost} 星币`;
+    document.getElementById('btnReroll').disabled = this.freeRerolls <= 0 && this.gold < rerollCost;
 
     const lockBtn = document.getElementById('btnLockShop');
     lockBtn.className = `mini-ctrl-btn ${this.shopLocked ? 'locked' : ''}`;
@@ -3767,6 +4562,8 @@ class ThunderCurrencyWars {
     const guideCarries = activeGuide ? new Set(activeGuide.carries) : null;
 
     const host = document.getElementById('shopCards');
+    const shouldAnimateFlip = this._lastRenderedShopRollSeq !== this.shopRollSeq;
+    this._lastRenderedShopRollSeq = this.shopRollSeq;
     host.innerHTML = '';
     this.shop.forEach((offer, idx) => {
       const def = UNIT_MAP[offer.defId];
@@ -3777,7 +4574,6 @@ class ThunderCurrencyWars {
       const isGuideCarry = !offer.sold && guideCarries && guideCarries.has(def.id);
       const isGuideUnit = !offer.sold && guideAllUnits && guideAllUnits.has(def.id);
 
-      // Single Highest-Priority Badge (Concise mode: ultra-quiet micro '前/后' when plain; vibrant ONLY on high-value action!)
       const synShortNames = {
         federation: '联邦', alien: '异种', phoenix: '凤凰', frost: '零度', night: '暗夜',
         mars: '战神', laser: '激光', barrage: '弹幕', overdrive: '暴走', wealth: '财富',
@@ -3787,11 +4583,16 @@ class ThunderCurrencyWars {
         ? `<span class="sc-role-pill ${def.prefRow === 'back' ? 'back' : ''}"><span class="lbl-full">${def.prefRow === 'front' ? '✈️ 前台' : '🛰️ 后台'}</span><span class="lbl-short">${def.prefRow === 'front' ? '前' : '后'}</span></span>`
         : `<span class="sc-role-muted" title="${def.prefRow === 'front' ? '推荐前台主战' : '推荐后台支援'}">${def.prefRow === 'front' ? '前' : '后'}</span>`;
 
-      if (starPlan && starPlan.affordable) {
+      const isSingleBuyInstantStar = Boolean(starPlan && starPlan.count === 1 && starPlan.affordable);
+      const isMultiStarOption = Boolean(starPlan && starPlan.count >= 2 && starPlan.affordable);
+      const isJackpotCard = !offer.sold && (def.cost >= 5 || ownedCopies === 2 || ownedCopies === 8 || Boolean(starPlan));
+
+      if (isSingleBuyInstantStar) {
+        prioCls = ' prio-star buy-to-2star-pulse';
+        topBadgeHtml = `<span class="sc-priority-badge star" title="点击买下这张卡立刻三合一升至 ${starPlan.targetStars}★！"><span class="lbl-full">⚡买下即合${starPlan.targetStars}★!</span><span class="lbl-short">⚡合${starPlan.targetStars}★!</span></span>`;
+      } else if (isMultiStarOption) {
         prioCls = ' prio-star';
-        const fullLbl = starPlan.count > 1 ? `⚡买${starPlan.count}直升${starPlan.targetStars}★` : `⚡直升${starPlan.targetStars}★`;
-        const shortLbl = `⚡直${starPlan.targetStars}★`;
-        topBadgeHtml = `<span class="sc-priority-badge star" title="点击自动买齐 ${starPlan.count} 张（共 ${starPlan.totalCost} 币）立即升至 ${starPlan.targetStars}★！"><span class="lbl-full">${fullLbl}</span><span class="lbl-short">${shortLbl}</span></span>`;
+        topBadgeHtml = `<span class="sc-priority-badge star"><span class="lbl-full">✨可买齐升${starPlan.targetStars}★</span><span class="lbl-short">✨可升${starPlan.targetStars}★</span></span>`;
       } else if (isGuideCarry) {
         prioCls = ' prio-guide';
         topBadgeHtml = '<span class="sc-priority-badge carry"><span class="lbl-full">👑 攻略主C</span><span class="lbl-short">👑主C</span></span>';
@@ -3807,13 +4608,19 @@ class ThunderCurrencyWars {
         topBadgeHtml = `<span class="sc-priority-badge star-lack"><span class="lbl-full">差${diff}币升${starPlan.targetStars}★</span><span class="lbl-short">差${diff}币</span></span>`;
       }
 
-      // Bottom Feedforward Cue: ONLY shown on actionable cues in default mode; pool count shown in Detailed Mode!
-      const isMultiStarBuy = Boolean(starPlan && starPlan.affordable && starPlan.count >= 2);
+      // Bottom Feedforward Cue or Dedicated Multi-Card Instant Star-Up Button!
       let cueHtml = '';
       let cueCls = '';
-      if (isMultiStarBuy) {
-        cueHtml = `<span class="lbl-full">共扣 ${starPlan.totalCost} 币（买${starPlan.count}张）</span><span class="lbl-short">共扣${starPlan.totalCost}币</span>`;
-        cueCls = ' gold';
+      let instantBtnHtml = '';
+      if (isMultiStarOption) {
+        const hurts = Boolean(starPlan.hurtsInterest && !this.globalBuffs.noInterest);
+        const btnFull = hurts
+          ? `⚠️破息·买${starPlan.count}升${starPlan.targetStars}★(${starPlan.totalCost}币)`
+          : `⚡一键买齐升${starPlan.targetStars}★(${starPlan.totalCost}币)`;
+        const btnShort = hurts
+          ? `⚠️破息升${starPlan.targetStars}★`
+          : `⚡齐升${starPlan.targetStars}★`;
+        instantBtnHtml = `<button type="button" class="sc-instant-star-btn${hurts ? ' hurts-interest' : ''}" title="${hurts ? `警告：一次购齐 ${starPlan.count} 张共花 ${starPlan.totalCost} 币会跌破当前利息档！点卡片本体仅稳买 1 张保息` : `点击一次购齐 ${starPlan.count} 张（共 ${starPlan.totalCost} 币）直接升至 ${starPlan.targetStars}★！`}"><span class="lbl-full">${btnFull}</span><span class="lbl-short">${btnShort}</span></button>`;
       } else if (ownedCopies > 0) {
         const nextTarget = ownedCopies < 3 ? 3 : 9;
         const nextStar = ownedCopies < 3 ? '2★' : '3★';
@@ -3844,15 +4651,17 @@ class ThunderCurrencyWars {
         cueHtml = `<span class="lbl-full">牌库余 ${rem}/${this.getPoolTotalForCost(def.cost)}</span><span class="lbl-short">池${rem}</span>`;
       }
 
-      card.className = `shop-card c${def.cost} ${offer.sold ? 'sold' : ''}${prioCls}`;
+      card.className = `shop-card c${def.cost}${offer.sold ? ' sold' : ''}${prioCls}${isJackpotCard ? ' jackpot-shimmer' : ''}${shouldAnimateFlip && !offer.sold ? ' card-flip-in' : ''}`;
+      card.style.setProperty('--card-idx', String(idx));
+
       const synPills = def.synergies.map((s) => {
+        const synObj = SYNERGIES[s];
         const isLit = (synCountMap[s] || 0) > 0;
-        return `<span class="sc-syn-pill ${isLit ? 'lit' : ''}">${SYNERGIES[s].name}</span>`;
+        const shortName = synShortNames[s] || synObj.name.slice(0, 2);
+        return `<span class="sc-syn-pill ${isLit ? 'lit' : ''}"><i class="sc-syn-dot" style="background:${synObj.color}"></i><span class="lbl-full">${synObj.name}</span><span class="lbl-short">${shortName}</span></span>`;
       }).join('');
 
-      const costBadgeHtml = isMultiStarBuy
-        ? `<span class="sc-cost num-tab multi-star-cost" title="一键买齐 ${starPlan.count} 张（单价 ${def.cost} 币），本次实际扣除总价 ${starPlan.totalCost} 星币"><span class="lbl-full">总🪙${starPlan.totalCost}</span><span class="lbl-short">${starPlan.totalCost}币</span></span>`
-        : `<span class="sc-cost num-tab" title="单张招募价：${def.cost} 星币"><span class="lbl-full">🪙${def.cost}</span><span class="lbl-short">${def.cost}币</span></span>`;
+      const costBadgeHtml = `<span class="sc-cost num-tab" title="单张招募价：${def.cost} 星币"><span class="lbl-full">🪙${def.cost}</span><span class="lbl-short">${def.cost}币</span></span>`;
 
       card.innerHTML = `
         <div class="sc-header-row">
@@ -3869,17 +4678,26 @@ class ThunderCurrencyWars {
             <div class="sc-syns">${synPills}</div>
           </div>
         </div>
-        ${cueHtml ? `<div class="sc-foot-cue${cueCls}">${cueHtml}</div>` : '<div class="sc-foot-cue empty"></div>'}
+        ${instantBtnHtml || (cueHtml ? `<div class="sc-foot-cue${cueCls}">${cueHtml}</div>` : '<div class="sc-foot-cue empty"></div>')}
       `;
       if (!offer.sold) {
-        card.title = isMultiStarBuy
-          ? `点击或按 [${idx + 1}] 一键买齐 ${starPlan.count} 张升至 ${starPlan.targetStars}★（共扣 ${starPlan.totalCost} 星币）`
+        card.title = isMultiStarOption
+          ? `点击卡面或按 [${idx + 1}] 稳妥单买 1 张 ${def.name}（${def.cost} 币，绝不误破利息）；点底部金色按钮一次买齐 ${starPlan.count} 张直升 ${starPlan.targetStars}★`
           : `点击或按 [${idx + 1}] 招募 ${def.name}（${def.cost} 星币）`;
       }
-      card.onclick = () => this.buyShopSlot(idx);
+      card.onclick = () => this.buyShopSlot(idx, false);
       if (!offer.sold) {
+        const starBtn = card.querySelector('.sc-instant-star-btn');
+        if (starBtn) {
+          starBtn.onpointerdown = (e) => e.stopPropagation();
+          starBtn.onclick = (e) => {
+            e.stopPropagation();
+            this.buyShopSlot(idx, true);
+          };
+        }
         const infoBtn = card.querySelector('.sc-info-btn');
         if (infoBtn) {
+          infoBtn.onpointerdown = (e) => e.stopPropagation();
           infoBtn.onclick = (e) => {
             e.stopPropagation();
             this.openShopUnitPreview(def.id, true);
@@ -3963,6 +4781,15 @@ class ThunderCurrencyWars {
     consumeOne(bId);
     SFX.craft();
     Platform.unlockAchievements('gear_synthesis');
+    if (advId !== 'omni') {
+      this.showHypeBanner({
+        img: ASSETS[adv.icon],
+        kicker: '⚙️ ULTIMATE GEAR FORGED',
+        title: `神装锻造 · ${adv.name}`,
+        sub: adv.desc,
+        tier: 'gold',
+      });
+    }
 
     const deployed = this.isUnitDeployed(unit);
     if (deployed && unit && unit.items.length < 3) {
@@ -4245,7 +5072,7 @@ class ThunderCurrencyWars {
     const def = UNIT_MAP[unit.defId];
     const loc = this.getUnitLocation(unit);
     const deployed = this.isUnitDeployed(unit);
-    const mult = Number(ECON.starMultipliers[String(unit.stars)] || 1.0);
+    const mult = getUnitStarMult(def, unit.stars);
     const isEmpowered = loc && (loc.zone === 'front' || loc.zone === 'back') && def.prefRow === loc.zone;
     const refund = getUnitSellRefund(def, unit.stars);
     const ownedCopies = this.getOwnedEquivCopies(def.id);
@@ -4433,6 +5260,9 @@ class ThunderCurrencyWars {
   }
 
   renderCombatHud(snap) {
+    if (this.phase !== 'combat') {
+      return;
+    }
     document.getElementById('combatShieldTxt').textContent = `${formatCompactNum(snap.shield)}/${formatCompactNum(snap.maxShield)}`;
     document.getElementById('combatShieldFill').style.width = `${Math.min(100, (snap.shield / Math.max(1, snap.maxShield)) * 100)}%`;
 
@@ -4440,7 +5270,7 @@ class ThunderCurrencyWars {
     document.getElementById('combatEnergyFill').style.width = `${snap.energy}%`;
 
     document.getElementById('combatTimer').textContent = `⏱ ${snap.timeLeft.toFixed(0)}s · 剩余敌舰 ${snap.enemiesLeft}`;
-    this.updateCombatPilotHint(snap.manualControl);
+    this.updateCombatPilotHint(snap.manualControl, snap.aceCritBonus, snap.shiftPrecision);
     document.getElementById('bombCountTxt').textContent = snap.bombs;
     document.getElementById('btnBomb').disabled = snap.bombs <= 0;
 
@@ -4464,39 +5294,81 @@ class ThunderCurrencyWars {
       bossWrap.classList.remove('show');
     }
 
+    // Incremental support-strip updates (avoids rebuilding Base64 <img> DOM 12.5x/sec!)
     const sup = document.getElementById('supportStrip');
     const backCnt = snap.backUnits.length;
     const isCompactSup = backCnt >= 5;
-    sup.classList.toggle('compact-strip', isCompactSup);
-    if (isCompactSup) {
-      sup.style.setProperty('--sup-cols', String(backCnt));
-    } else {
-      sup.style.removeProperty('--sup-cols');
-    }
-    sup.innerHTML = snap.backUnits.map((b) => `
-      <div class="sup-chip" title="${b.name}">
-        <img src="${ASSETS[b.icon]}" />
-        <div class="sup-info">
-          <div class="sup-name">${b.name.slice(0, isCompactSup ? 2 : 4)}</div>
-          <div class="sup-cd"><div style="width:${b.pct}%"></div></div>
+    const supKey = `${isCompactSup ? '1' : '0'}:${snap.backUnits.map((b, idx) => b.uid || `${b.name}_${idx}`).join('|')}`;
+    if (supKey !== this._hudSupKey) {
+      this._hudSupKey = supKey;
+      sup.classList.toggle('compact-strip', isCompactSup);
+      if (isCompactSup) {
+        sup.style.setProperty('--sup-cols', String(backCnt));
+      } else {
+        sup.style.removeProperty('--sup-cols');
+      }
+      sup.innerHTML = snap.backUnits.map((b) => `
+        <div class="sup-chip" title="${b.name}">
+          <img src="${ASSETS[b.icon]}" />
+          <div class="sup-info">
+            <div class="sup-name">${b.name.slice(0, isCompactSup ? 2 : 4)}</div>
+            <div class="sup-cd"><div style="width:${b.pct}%"></div></div>
+          </div>
         </div>
-      </div>
-    `).join('');
+      `).join('');
+    } else {
+      const cdBars = sup.querySelectorAll('.sup-cd > div');
+      for (let i = 0; i < snap.backUnits.length; i++) {
+        if (cdBars[i]) {
+          cdBars[i].style.width = `${snap.backUnits[i].pct}%`;
+        }
+      }
+    }
 
+    // Incremental live DPS list updates (preserves decoded Base64 <img> elements in-place!)
+    const rpBody = document.getElementById('rightPanelBody');
     const totalD = Math.max(1, snap.dpsList.reduce((s, d) => s + d.dmg, 0));
     const maxD = Math.max(1, snap.dpsList[0]?.dmg || 1);
-    document.getElementById('rightPanelBody').innerHTML = snap.dpsList.map((d) => {
-      const share = Math.round((d.dmg / totalD) * 100);
-      return `
-        <div class="dps-row">
+    const dpsKey = snap.dpsList.map((d) => `${d.uid}:${d.stars}`).sort().join('|');
+    if (dpsKey !== this._hudDpsKey || this._hudDpsNodes.size !== snap.dpsList.length) {
+      this._hudDpsKey = dpsKey;
+      this._hudDpsNodes = new Map();
+      rpBody.innerHTML = '';
+      for (const d of snap.dpsList) {
+        const share = Math.round((d.dmg / totalD) * 100);
+        const row = document.createElement('div');
+        row.className = 'dps-row';
+        row.innerHTML = `
           <div class="dps-top">
             <span class="dps-name"><img src="${ASSETS[d.icon]}" />${d.name} ${'★'.repeat(d.stars)}</span>
-            <strong class="num-tab" style="color:var(--gold)">${formatCompactNum(d.dmg)} <small style="color:var(--muted);font-weight:700">${share}%</small></strong>
+            <strong class="num-tab" style="color:var(--gold)"><span class="dps-val">${formatCompactNum(d.dmg)}</span> <small class="dps-share" style="color:var(--muted);font-weight:700">${share}%</small></strong>
           </div>
           <div class="dps-bar"><div style="width:${Math.min(100, (d.dmg / maxD) * 100)}%"></div></div>
-        </div>
-      `;
-    }).join('');
+        `;
+        rpBody.appendChild(row);
+        this._hudDpsNodes.set(d.uid, {
+          row,
+          valEl: row.querySelector('.dps-val'),
+          shareEl: row.querySelector('.dps-share'),
+          barEl: row.querySelector('.dps-bar > div'),
+        });
+      }
+    } else {
+      for (let i = 0; i < snap.dpsList.length; i++) {
+        const d = snap.dpsList[i];
+        const entry = this._hudDpsNodes.get(d.uid);
+        if (!entry) {
+          continue;
+        }
+        const share = Math.round((d.dmg / totalD) * 100);
+        entry.valEl.textContent = formatCompactNum(d.dmg);
+        entry.shareEl.textContent = `${share}%`;
+        entry.barEl.style.width = `${Math.min(100, (d.dmg / maxD) * 100)}%`;
+        if (rpBody.children[i] !== entry.row) {
+          rpBody.appendChild(entry.row);
+        }
+      }
+    }
   }
 
   openOddsModal() {
@@ -4614,29 +5486,16 @@ class ThunderCurrencyWars {
   }
 
   openRecipeModal() {
-    // Count all base items currently in inventory + equipped on units
-    const ownedCounts = {};
-    for (const id of this.items) {
-      if (BASE_ITEMS[id]) {
-        ownedCounts[id] = (ownedCounts[id] || 0) + 1;
-      }
-    }
-    for (const x of this.getAllUnitsWithLoc()) {
-      for (const id of x.unit.items) {
-        if (BASE_ITEMS[id]) {
-          ownedCounts[id] = (ownedCounts[id] || 0) + 1;
-        }
-      }
-    }
+    // Only mark craftable when components are actually combinable (both in Armory OR same unit + Armory)!
+    const allUnits = this.getAllUnitsWithLoc().map((x) => x.unit);
 
     const dedicated = Object.values(ADV_ITEMS).filter((a) => a.id !== 'omni');
     const cardsHtml = dedicated.map((adv) => {
       const [aId, bId] = adv.recipe;
       const itemA = BASE_ITEMS[aId];
       const itemB = BASE_ITEMS[bId];
-      const canCraft = aId === bId
-        ? (ownedCounts[aId] || 0) >= 2
-        : ((ownedCounts[aId] || 0) >= 1 && (ownedCounts[bId] || 0) >= 1);
+      const canCraft = this.canCraftAdvGear(adv.id, null)
+        || allUnits.some((u) => this.canCraftAdvGear(adv.id, u));
       return `
         <div class="recipe-card ${canCraft ? 'craftable' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center">
@@ -4862,7 +5721,7 @@ class ThunderCurrencyWars {
             <div style="font-size:11.5px;color:var(--text-soft);line-height:1.45">${st.desc}</div>
           </div>
         `).join('')
-      : '<div class="run-strat-empty">尚未解锁投资策略（通关 <b>1-6、2-6、3-6</b> 后将触发三选一永久投资策略）</div>';
+      : '<div class="run-strat-empty">尚未解锁投资策略（通关 <b>1-2、2-2、3-2</b> 爆金福利关后立即触发三选一永久投资策略！）</div>';
 
     const totalShieldPct = Math.round(((gb.shield || 0) + (envEff.shieldMult ? envEff.shieldMult - 1 : 0)) * 100);
     const totalExtraBomb = (envEff.extraBomb || 0) + (gb.extraBomb || 0);
@@ -4887,6 +5746,10 @@ class ThunderCurrencyWars {
     if (gb.xpRebate > 0) { utilTags.push(`⬆️ 买经验返还 ${gb.xpRebate} 星币`); }
     if (gb.goldDrop > 0) { utilTags.push(`💰 击杀掉币 +${Math.round(gb.goldDrop * 100)}%`); }
     if (gb.fullMagnet) { utilTags.push('🧲 全屏超导磁铁'); }
+    if (gb.lastStand) { utilTags.push('🩸 背水一战（≤40血全队+35%增伤）'); }
+    if (gb.goblinVault) { utilTags.push('🎁 连败地精宝箱（战败+6币+1散件且连败翻倍）'); }
+    if (gb.noInterest) { utilTags.push('🎲 孤注一掷（1币刷店 · 无利息）'); }
+    if (gb.lowCostOverclock) { utilTags.push('⚡ 低费超限（1~2费3★ +45%伤/+30%速）'); }
 
     document.getElementById('runInfoModalBody').innerHTML = `
       <div class="run-sec-title">
@@ -4973,13 +5836,11 @@ class ThunderCurrencyWars {
     if (!host) {
       return;
     }
-    if (!isAch) {
-      const normalToasts = Array.from(host.querySelectorAll('.toast:not(.ach)'));
-      while (normalToasts.length >= 3) {
-        const oldest = normalToasts.shift();
-        if (oldest) {
-          oldest.remove();
-        }
+    const allToasts = Array.from(host.querySelectorAll('.toast'));
+    while (allToasts.length >= 2) {
+      const oldest = allToasts.shift();
+      if (oldest) {
+        oldest.remove();
       }
     }
     const el = document.createElement('div');
@@ -5039,6 +5900,7 @@ class ThunderCurrencyWars {
       document.getElementById('btnMobInspect').classList.add('active');
     }
     backdrop.classList.add('show');
+    this.syncCombatAutoPause();
   }
 
   closeMobileDrawer() {
@@ -5047,6 +5909,7 @@ class ThunderCurrencyWars {
     document.getElementById('rightPanel').classList.remove('drawer-open');
     document.getElementById('drawerBackdrop').classList.remove('show');
     document.querySelectorAll('.mob-tab-btn').forEach((b) => b.classList.remove('active'));
+    this.syncCombatAutoPause();
   }
 
   pulseShopAndDeployHint() {
@@ -5206,9 +6069,27 @@ class ThunderCurrencyWars {
     const target = document.querySelector(step.selector);
     const spot = document.getElementById('tutSpotlight');
     const card = document.getElementById('tutCard');
+    const mTop = document.getElementById('tutMaskTop');
+    const mBottom = document.getElementById('tutMaskBottom');
+    const mLeft = document.getElementById('tutMaskLeft');
+    const mRight = document.getElementById('tutMaskRight');
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const pad = 6;
+    const setMaskRect = (el, x, y, w, h) => {
+      if (!el) { return; }
+      const rw = Math.max(0, Math.round(w));
+      const rh = Math.max(0, Math.round(h));
+      if (rw <= 0 || rh <= 0) {
+        el.classList.remove('active');
+        return;
+      }
+      el.style.left = `${Math.max(0, Math.round(x))}px`;
+      el.style.top = `${Math.max(0, Math.round(y))}px`;
+      el.style.width = `${rw}px`;
+      el.style.height = `${rh}px`;
+      el.classList.add('active');
+    };
 
     if (target) {
       // Ensure target is visible on scrollable mobile prep view
@@ -5242,6 +6123,20 @@ class ThunderCurrencyWars {
       spot.style.top = `${sy}px`;
       spot.style.width = `${Math.max(24, sw)}px`;
       spot.style.height = `${Math.max(24, sh)}px`;
+
+      // Intercept stray clicks outside spotlight & tut-card!
+      // Interactive steps (buy_unit / launch) leave exact spotlight opening clickable; passive steps block full backdrop.
+      if (step.trigger) {
+        setMaskRect(mTop, 0, 0, vw, sy);
+        setMaskRect(mBottom, 0, sy + sh, vw, vh - (sy + sh));
+        setMaskRect(mLeft, 0, sy, sx, sh);
+        setMaskRect(mRight, sx + sw, sy, vw - (sx + sw), sh);
+      } else {
+        setMaskRect(mTop, 0, 0, vw, vh);
+        setMaskRect(mBottom, 0, 0, 0, 0);
+        setMaskRect(mLeft, 0, 0, 0, 0);
+        setMaskRect(mRight, 0, 0, 0, 0);
+      }
 
       // Measure card size after text update
       const cw = Math.min(356, vw - 24);
@@ -5293,6 +6188,10 @@ class ThunderCurrencyWars {
       card.style.left = `${Math.round(chosen.x)}px`;
       card.style.top = `${Math.round(chosen.y)}px`;
     } else {
+      setMaskRect(mTop, 0, 0, vw, vh);
+      setMaskRect(mBottom, 0, 0, 0, 0);
+      setMaskRect(mLeft, 0, 0, 0, 0);
+      setMaskRect(mRight, 0, 0, 0, 0);
       spot.style.left = '50%';
       spot.style.top = '50%';
       spot.style.width = '0px';
@@ -5370,37 +6269,15 @@ class ThunderCurrencyWars {
     }
   }
 
-  openCombatOnboardingTip() {
-    const tip = document.getElementById('combatOnboardingTip');
-    if (!tip) { return; }
-    if (this.combatTipTimer) { clearTimeout(this.combatTipTimer); }
-    if (this.combatTipFadeTimer) { clearTimeout(this.combatTipFadeTimer); }
-    tip.classList.remove('fading');
-    tip.classList.add('show');
-    // Smooth 5-second auto fade-out so battle arena stays clean!
-    this.combatTipFadeTimer = setTimeout(() => {
-      tip.classList.add('fading');
-    }, 4550);
-    this.combatTipTimer = setTimeout(() => this.closeCombatOnboardingTip(), 5000);
-  }
-
-  closeCombatOnboardingTip() {
-    if (this.combatTipTimer) {
-      clearTimeout(this.combatTipTimer);
-      this.combatTipTimer = null;
-    }
-    if (this.combatTipFadeTimer) {
-      clearTimeout(this.combatTipFadeTimer);
-      this.combatTipFadeTimer = null;
-    }
-    const tip = document.getElementById('combatOnboardingTip');
-    if (tip) { tip.classList.remove('show', 'fading'); }
-  }
-
   bindUI() {
     document.getElementById('btnResumeGame').onclick = () => this.resumeSavedRun();
     document.getElementById('btnStartGame').onclick = () => this.startNewRun(false);
     document.getElementById('btnStartTutorial').onclick = () => this.startNewRun(true);
+    document.getElementById('btnUndoSell').onclick = () => this.undoLastSell();
+    document.getElementById('btnCloseOnboardBubble').onclick = () => {
+      this.onboardingBubbleStage = 'off';
+      this.renderOnboardingBubble();
+    };
     document.getElementById('btnPlayAgain').onclick = () => this.startNewRun(false);
     document.getElementById('btnBackHome').onclick = () => {
       this.hideModal('settleModal');
@@ -5426,7 +6303,23 @@ class ThunderCurrencyWars {
     window.addEventListener('beforeunload', flushCheckpointSync);
     window.addEventListener('pagehide', flushCheckpointSync);
 
-    // Interactive Tutorial Controls + Replay from Help Modal
+    // Interactive Tutorial Controls + Replay from Help Modal + Stray-Click Blocker Masks
+    document.querySelectorAll('.tut-mask').forEach((mask) => {
+      mask.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      mask.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const card = document.getElementById('tutCard');
+        if (card) {
+          card.classList.remove('nudge');
+          void card.offsetWidth;
+          card.classList.add('nudge');
+        }
+      });
+    });
     document.getElementById('btnTutNext').onclick = (e) => { e.stopPropagation(); this.nextTutorialStep(); };
     document.getElementById('btnTutPrev').onclick = (e) => { e.stopPropagation(); this.prevTutorialStep(); };
     document.getElementById('btnTutSkip').onclick = (e) => {
@@ -5435,6 +6328,9 @@ class ThunderCurrencyWars {
       this.toast('🎓 已跳过新手引导', '随时点右上角 ☰ 菜单 → 玩法速览 即可重新启动互动教学！');
     };
     document.getElementById('btnReplayTutorial').onclick = () => {
+      if (this.combat) {
+        this.combat.stop();
+      }
       this.hideModal('helpModal');
       if (this.phase === 'prep') {
         this.startTutorial(0);
@@ -5442,7 +6338,6 @@ class ThunderCurrencyWars {
         this.startNewRun(true);
       }
     };
-    document.getElementById('btnCloseCombatTip').onclick = () => this.closeCombatOnboardingTip();
 
     document.getElementById('btnRefreshEnv').onclick = () => {
       if (this.envRerollsLeft > 0) {
@@ -5595,6 +6490,21 @@ class ThunderCurrencyWars {
       });
     }
 
+    const prepViewEl = document.getElementById('prepView');
+    if (prepViewEl) {
+      prepViewEl.addEventListener('click', (e) => {
+        if (this.phase !== 'prep' || this.selectedItemIdx === null) {
+          return;
+        }
+        if (e.target.closest('.unit-slot') || e.target.closest('.equip-slot') || e.target.closest('button')) {
+          return;
+        }
+        this.selectedItemIdx = null;
+        this.renderEquipment();
+        this.renderBoard();
+      });
+    }
+
     document.getElementById('deployWarnPill').onclick = () => this.quickFillSpareSlots();
 
     document.addEventListener('visibilitychange', () => {
@@ -5709,17 +6619,17 @@ class ThunderCurrencyWars {
         }
       }
 
-      if (e.code === 'Space' && this.phase === 'prep') {
+      if (e.code === 'Space' && this.phase === 'prep' && !this.tutActive) {
         if (e.repeat) { return; }
         e.preventDefault();
         this.handleStageActionClick();
-      } else if (e.code === 'KeyD' && this.phase === 'prep') {
+      } else if (e.code === 'KeyD' && this.phase === 'prep' && !this.tutActive) {
         if (e.repeat) { return; }
         this.rollShop(false);
-      } else if (e.code === 'KeyF' && this.phase === 'prep') {
+      } else if (e.code === 'KeyF' && this.phase === 'prep' && !this.tutActive) {
         if (e.repeat) { return; }
         this.buyXp();
-      } else if (e.code === 'KeyE' && this.phase === 'prep') {
+      } else if (e.code === 'KeyE' && this.phase === 'prep' && !this.tutActive) {
         if (e.repeat) { return; }
         e.preventDefault();
         this.sellSelectedUnit();
@@ -5748,3 +6658,4 @@ class ThunderCurrencyWars {
 window.addEventListener('DOMContentLoaded', () => {
   window.GAME = new ThunderCurrencyWars();
 });
+

@@ -1,18 +1,25 @@
 {
-  "_说明": "《雷霆货币战争：星海造物主》策划数值总配置表（全面对齐《崩坏：星穹铁道》「货币战争」经济、卡池、乘区与难度曲线）。修改后执行 `python scripts/build.py` 即可重新生成 game.html。",
+  "_说明": "《雷霆货币战争：星海造物主》黄金18关高密度爽局数值配置（3位面×6关，10~14分钟高潮不断；完整保留星铁货币战争复利利息、限量牌库与五大乘区）。修改后执行 `python scripts/build.py` 重新生成 game.html。",
   "economy": {
-    "_说明": "星铁货币战争核心经济与养成：Lv.3 开局（Lv.N = N 人口）、50币满息(+5)、限量公共牌库、胜负连胜阶梯、五大乘区与星铁职级晋升档位",
+    "_说明": "Lv.3开局（Lv.N=N人口）、50币满息(+5)、黄金18关高频被动经验(+4/轮)确保丝滑拉满8~10人口并追出3★与5费战神",
     "startLevel": 3,
     "startGold": 12,
     "baseMaxInterest": 5,
     "rerollCost": 2,
     "buyXpCost": 4,
     "buyXpAmount": 4,
-    "passiveXpPerRound": 2,
+    "passiveXpPerRound": 4,
     "startCommanderHp": 100,
     "winBaseBonusGold": 1,
     "maxStreakBonusGold": 3,
-    "streakBonusTable": [0, 0, 1, 1, 2, 3],
+    "streakBonusTable": [
+      0,
+      0,
+      1,
+      1,
+      2,
+      3
+    ],
     "poolCopiesByCost": {
       "1": 22,
       "2": 18,
@@ -22,20 +29,24 @@
     },
     "starMultipliers": {
       "1": 1.0,
-      "2": 1.8,
-      "3": 3.25
+      "2": 1.85,
+      "3": 3.35
+    },
+    "lowCostThreeStarBonus": {
+      "1": 1.48,
+      "2": 1.24
     },
     "empowerAtkBonus": 0.25,
     "empowerFrontRateBonus": 0.15,
-    "backlineDpsRatio": 0.85,
+    "backlineDpsRatio": 0.88,
     "extraShotDmgScale": 0.22,
-    "gravMaxRampPct": 1.5,
-    "gravSpeedToAtkRatio": 0.5,
+    "gravMaxRampPct": 1.0,
+    "gravSpeedToAtkRatio": 0.35,
     "overdriveDurationSec": 6.5,
     "overdriveRateMult": 1.55,
-    "overdriveDmgMult": 1.42,
-    "bombBaseDmgMult": 3.4,
-    "baseSquadShield": 240,
+    "overdriveDmgMult": 1.45,
+    "bombBaseDmgMult": 3.6,
+    "baseSquadShield": 260,
     "defeatCmdLossBase": {
       "normal": 14,
       "encounter": 20,
@@ -49,11 +60,23 @@
     }
   },
   "rankScaling": {
-    "_说明": "段位难度曲线 + 分位面权重（杜绝高段位 1-1 无解死局，中后期真正考验星铁货币战争乘区构筑）",
+    "_说明": "段位难度曲线 + 分位面权重（杜绝高段位 1-1 无解死局，中后期考验星铁货币战争五大乘区构筑）",
     "planeRankWeights": {
-      "1": { "hp": 0.18, "dmg": 0.2, "rate": 0.2 },
-      "2": { "hp": 0.58, "dmg": 0.55, "rate": 0.55 },
-      "3": { "hp": 1.0, "dmg": 1.0, "rate": 1.0 }
+      "1": {
+        "hp": 0.16,
+        "dmg": 0.18,
+        "rate": 0.18
+      },
+      "2": {
+        "hp": 0.56,
+        "dmg": 0.54,
+        "rate": 0.54
+      },
+      "3": {
+        "hp": 1.0,
+        "dmg": 1.0,
+        "rate": 1.0
+      }
     },
     "a1ToA7": {
       "hpStepPerSubRank": 0.11,
@@ -80,140 +103,288 @@
     "2": {
       "name": "位面Ⅱ · 暗物质黑洞带",
       "hpMult": 1.35,
-      "dmgMult": 1.45,
+      "dmgMult": 1.42,
       "rateMult": 1.1,
       "bossHpBars": 2
     },
     "3": {
       "name": "位面Ⅲ · 绯红摩根星域",
-      "hpMult": 1.85,
-      "dmgMult": 2.0,
+      "hpMult": 1.82,
+      "dmgMult": 1.92,
       "rateMult": 1.2,
       "bossHpBars": 3
     },
     "_说明": "三大位面难度倍率与首领多管血配置（1/2/3管血）"
   },
   "levels": {
-    "1": { "maxDeploy": 1, "xpToNext": 2, "shopOdds": [100, 0, 0, 0, 0] },
-    "2": { "maxDeploy": 2, "xpToNext": 2, "shopOdds": [85, 15, 0, 0, 0] },
-    "3": { "maxDeploy": 3, "xpToNext": 4, "shopOdds": [75, 25, 0, 0, 0] },
-    "4": { "maxDeploy": 4, "xpToNext": 8, "shopOdds": [55, 35, 10, 0, 0] },
-    "5": { "maxDeploy": 5, "xpToNext": 12, "shopOdds": [40, 35, 20, 5, 0] },
-    "6": { "maxDeploy": 6, "xpToNext": 20, "shopOdds": [28, 32, 27, 13, 0] },
-    "7": { "maxDeploy": 7, "xpToNext": 32, "shopOdds": [19, 26, 30, 21, 4] },
-    "8": { "maxDeploy": 8, "xpToNext": 48, "shopOdds": [14, 20, 26, 28, 12] },
-    "9": { "maxDeploy": 9, "xpToNext": 64, "shopOdds": [10, 15, 22, 31, 22] },
-    "10": { "maxDeploy": 10, "xpToNext": 999, "shopOdds": [8, 12, 18, 30, 32] },
-    "_说明": "对齐星铁货币战争：开局即 Lv.3（Lv.N = N 人口），Lv.4-5 赌1-2费3★，Lv.7 追3费峰值30%，Lv.8 追4费28%，Lv.9-10 冲5费战神"
+    "1": {
+      "maxDeploy": 1,
+      "xpToNext": 2,
+      "shopOdds": [100, 0, 0, 0, 0]
+    },
+    "2": {
+      "maxDeploy": 2,
+      "xpToNext": 2,
+      "shopOdds": [85, 15, 0, 0, 0]
+    },
+    "3": {
+      "maxDeploy": 3,
+      "xpToNext": 4,
+      "shopOdds": [75, 25, 0, 0, 0]
+    },
+    "4": {
+      "maxDeploy": 4,
+      "xpToNext": 6,
+      "shopOdds": [55, 35, 10, 0, 0]
+    },
+    "5": {
+      "maxDeploy": 5,
+      "xpToNext": 10,
+      "shopOdds": [38, 35, 21, 6, 0]
+    },
+    "6": {
+      "maxDeploy": 6,
+      "xpToNext": 16,
+      "shopOdds": [26, 30, 28, 14, 2]
+    },
+    "7": {
+      "maxDeploy": 7,
+      "xpToNext": 24,
+      "shopOdds": [18, 24, 30, 22, 6]
+    },
+    "8": {
+      "maxDeploy": 8,
+      "xpToNext": 36,
+      "shopOdds": [13, 18, 25, 29, 15]
+    },
+    "9": {
+      "maxDeploy": 9,
+      "xpToNext": 48,
+      "shopOdds": [9, 14, 20, 31, 26]
+    },
+    "10": {
+      "maxDeploy": 10,
+      "xpToNext": 999,
+      "shopOdds": [7, 11, 16, 30, 36]
+    },
+    "_说明": "黄金18关紧凑爽局曲线：Lv.6 起小概率见5费战神，Lv.8-10 高频出金追3★"
   },
   "units": [
     {
-      "id": "p01", "name": "雷霆突击", "cost": 1, "prefRow": "front",
-      "atk": 26, "hp": 175, "rate": 3.8,
+      "id": "p01",
+      "name": "雷霆突击",
+      "cost": 1,
+      "prefRow": "front",
+      "atk": 27,
+      "hp": 180,
+      "rate": 3.85,
       "synergies": ["federation", "barrage"],
-      "recGear": ["grav", "beam", "fort"], "altGear": ["volt", "over", "omni"]
+      "recGear": ["grav", "twinclock", "beam"],
+      "altGear": ["fort", "godslayer", "volt"]
     },
     {
-      "id": "p02", "name": "雷霆尖锋", "cost": 1, "prefRow": "front",
-      "atk": 36, "hp": 165, "rate": 2.8,
+      "id": "p02",
+      "name": "雷霆尖锋",
+      "cost": 1,
+      "prefRow": "front",
+      "atk": 37,
+      "hp": 170,
+      "rate": 2.85,
       "synergies": ["federation", "laser"],
-      "recGear": ["beam", "grav", "fort"], "altGear": ["volt", "moon", "omni"]
+      "recGear": ["godslayer", "beam", "grav"],
+      "altGear": ["starprism", "fort", "volt"]
     },
     {
-      "id": "p03", "name": "怒火凤凰", "cost": 1, "prefRow": "back",
-      "atk": 34, "hp": 155, "rate": 2.8,
+      "id": "p03",
+      "name": "怒火凤凰",
+      "cost": 1,
+      "prefRow": "back",
+      "atk": 35,
+      "hp": 160,
+      "rate": 2.85,
       "synergies": ["phoenix", "barrage"],
-      "recGear": ["over", "mint", "grav"], "altGear": ["beam", "volt", "omni"]
+      "recGear": ["over", "novacore", "mint"],
+      "altGear": ["bountygun", "twinclock", "grav"]
     },
     {
-      "id": "p04", "name": "神魔异形", "cost": 1, "prefRow": "front",
-      "atk": 34, "hp": 170, "rate": 3.0,
+      "id": "p04",
+      "name": "神魔异形",
+      "cost": 1,
+      "prefRow": "front",
+      "atk": 35,
+      "hp": 175,
+      "rate": 3.05,
       "synergies": ["alien", "laser"],
-      "recGear": ["beam", "volt", "fort"], "altGear": ["grav", "over", "omni"]
+      "recGear": ["starprism", "beam", "volt"],
+      "altGear": ["godslayer", "aegiscoil", "grav"]
     },
     {
-      "id": "p05", "name": "极光幻影", "cost": 2, "prefRow": "back",
-      "atk": 62, "hp": 215, "rate": 2.5,
+      "id": "p05",
+      "name": "极光幻影",
+      "cost": 2,
+      "prefRow": "back",
+      "atk": 64,
+      "hp": 220,
+      "rate": 2.55,
       "synergies": ["federation", "laser"],
-      "recGear": ["beam", "fort", "over"], "altGear": ["grav", "volt", "mint"]
+      "recGear": ["godslayer", "beam", "novacore"],
+      "altGear": ["fort", "starprism", "over"]
     },
     {
-      "id": "p06", "name": "智慧曙光", "cost": 2, "prefRow": "back",
-      "atk": 50, "hp": 225, "rate": 2.9,
+      "id": "p06",
+      "name": "智慧曙光",
+      "cost": 2,
+      "prefRow": "back",
+      "atk": 52,
+      "hp": 230,
+      "rate": 2.95,
       "synergies": ["federation", "wealth"],
-      "recGear": ["mint", "over", "grav"], "altGear": ["moon", "fort", "omni"]
+      "recGear": ["goldcrown", "mint", "bountygun"],
+      "altGear": ["over", "twinclock", "moon"]
     },
     {
-      "id": "p08", "name": "X翼冰河", "cost": 2, "prefRow": "front",
-      "atk": 48, "hp": 255, "rate": 3.2,
+      "id": "p08",
+      "name": "X翼冰河",
+      "cost": 2,
+      "prefRow": "front",
+      "atk": 49,
+      "hp": 265,
+      "rate": 3.2,
       "synergies": ["frost", "overdrive"],
-      "recGear": ["soul", "moon", "over"], "altGear": ["fort", "grav", "omni"]
+      "recGear": ["soul", "moon", "aegiscoil"],
+      "altGear": ["over", "fort", "novacore"]
     },
     {
-      "id": "p07", "name": "魔王刀锋", "cost": 2, "prefRow": "front",
-      "atk": 48, "hp": 230, "rate": 3.4,
+      "id": "p07",
+      "name": "魔王刀锋",
+      "cost": 2,
+      "prefRow": "front",
+      "atk": 50,
+      "hp": 235,
+      "rate": 3.45,
       "synergies": ["night", "overdrive"],
-      "recGear": ["over", "beam", "grav"], "altGear": ["volt", "moon", "omni"]
+      "recGear": ["novacore", "over", "beam"],
+      "altGear": ["starprism", "grav", "volt"]
     },
     {
-      "id": "p11", "name": "焚天战隼", "cost": 3, "prefRow": "front",
-      "atk": 68, "hp": 305, "rate": 3.6,
+      "id": "p11",
+      "name": "焚天战隼",
+      "cost": 3,
+      "prefRow": "front",
+      "atk": 70,
+      "hp": 310,
+      "rate": 3.65,
       "synergies": ["phoenix", "overdrive"],
-      "recGear": ["over", "grav", "beam"], "altGear": ["moon", "fort", "volt"]
+      "recGear": ["novacore", "over", "grav"],
+      "altGear": ["godslayer", "beam", "moon"]
     },
     {
-      "id": "p10", "name": "星河守望", "cost": 3, "prefRow": "back",
-      "atk": 78, "hp": 295, "rate": 2.8,
+      "id": "p10",
+      "name": "星河守望",
+      "cost": 3,
+      "prefRow": "back",
+      "atk": 80,
+      "hp": 300,
+      "rate": 2.85,
       "synergies": ["frost", "wealth"],
-      "recGear": ["mint", "moon", "soul"], "altGear": ["over", "fort", "omni"]
+      "recGear": ["goldcrown", "mint", "moon"],
+      "altGear": ["soul", "bountygun", "over"]
     },
     {
-      "id": "p12", "name": "超验幽灵", "cost": 3, "prefRow": "back",
-      "atk": 72, "hp": 280, "rate": 3.3,
+      "id": "p12",
+      "name": "超验幽灵",
+      "cost": 3,
+      "prefRow": "back",
+      "atk": 74,
+      "hp": 285,
+      "rate": 3.35,
       "synergies": ["alien", "barrage"],
-      "recGear": ["volt", "beam", "grav"], "altGear": ["over", "mint", "omni"]
+      "recGear": ["starprism", "volt", "beam"],
+      "altGear": ["twinclock", "grav", "bountygun"]
     },
     {
-      "id": "p13", "name": "天穹掠影", "cost": 4, "prefRow": "front",
-      "atk": 90, "hp": 385, "rate": 4.1,
+      "id": "p13",
+      "name": "天穹掠影",
+      "cost": 4,
+      "prefRow": "front",
+      "atk": 92,
+      "hp": 395,
+      "rate": 4.15,
       "synergies": ["night", "barrage"],
-      "recGear": ["grav", "volt", "beam"], "altGear": ["fort", "over", "moon"]
+      "recGear": ["twinclock", "grav", "volt"],
+      "altGear": ["beam", "bountygun", "fort"]
     },
     {
-      "id": "p14", "name": "超荷风暴", "cost": 4, "prefRow": "front",
-      "atk": 106, "hp": 395, "rate": 3.5,
+      "id": "p14",
+      "name": "超荷风暴",
+      "cost": 4,
+      "prefRow": "front",
+      "atk": 108,
+      "hp": 405,
+      "rate": 3.55,
       "synergies": ["alien", "laser"],
-      "recGear": ["volt", "beam", "grav"], "altGear": ["fort", "over", "omni"]
+      "recGear": ["volt", "starprism", "beam"],
+      "altGear": ["godslayer", "grav", "aegiscoil"]
     },
     {
-      "id": "m02", "name": "自由悍将", "cost": 5, "prefRow": "front",
-      "atk": 122, "hp": 540, "rate": 4.5,
+      "id": "m02",
+      "name": "自由悍将",
+      "cost": 5,
+      "prefRow": "front",
+      "atk": 126,
+      "hp": 550,
+      "rate": 4.55,
       "synergies": ["mars", "federation", "barrage"],
-      "recGear": ["grav", "beam", "fort"], "altGear": ["volt", "over", "soul"]
+      "recGear": ["grav", "godslayer", "twinclock"],
+      "altGear": ["beam", "fort", "bountygun"]
     },
     {
-      "id": "m03", "name": "暗夜神锋", "cost": 5, "prefRow": "front",
-      "atk": 145, "hp": 520, "rate": 3.8,
+      "id": "m03",
+      "name": "暗夜神锋",
+      "cost": 5,
+      "prefRow": "front",
+      "atk": 148,
+      "hp": 530,
+      "rate": 3.85,
       "synergies": ["mars", "night", "laser"],
-      "recGear": ["beam", "volt", "over"], "altGear": ["grav", "fort", "moon"]
+      "recGear": ["godslayer", "beam", "starprism"],
+      "altGear": ["volt", "novacore", "over"]
     },
     {
-      "id": "m06", "name": "永烬荒炎", "cost": 5, "prefRow": "front",
-      "atk": 152, "hp": 530, "rate": 3.7,
+      "id": "m06",
+      "name": "永烬荒炎",
+      "cost": 5,
+      "prefRow": "front",
+      "atk": 156,
+      "hp": 540,
+      "rate": 3.75,
       "synergies": ["mars", "phoenix", "overdrive"],
-      "recGear": ["over", "grav", "moon"], "altGear": ["beam", "fort", "soul"]
+      "recGear": ["novacore", "over", "grav"],
+      "altGear": ["godslayer", "moon", "soul"]
     },
     {
-      "id": "m04", "name": "冰河领主", "cost": 5, "prefRow": "back",
-      "atk": 162, "hp": 510, "rate": 3.45,
+      "id": "m04",
+      "name": "冰河领主",
+      "cost": 5,
+      "prefRow": "back",
+      "atk": 165,
+      "hp": 520,
+      "rate": 3.5,
       "synergies": ["mars", "frost", "wealth"],
-      "recGear": ["mint", "over", "grav"], "altGear": ["moon", "soul", "beam"]
+      "recGear": ["goldcrown", "mint", "bountygun"],
+      "altGear": ["over", "grav", "moon"]
     },
     {
-      "id": "m08", "name": "幻翎千影", "cost": 5, "prefRow": "back",
-      "atk": 146, "hp": 500, "rate": 3.6,
+      "id": "m08",
+      "name": "幻翎千影",
+      "cost": 5,
+      "prefRow": "back",
+      "atk": 150,
+      "hp": 510,
+      "rate": 3.65,
       "synergies": ["mars", "night", "overdrive"],
-      "recGear": ["over", "mint", "volt"], "altGear": ["grav", "beam", "moon"]
+      "recGear": ["twinclock", "over", "novacore"],
+      "altGear": ["mint", "volt", "starprism"]
     }
   ],
   "synergies": {
@@ -272,7 +443,7 @@
       "name": "穿透激光",
       "levels": [2, 4],
       "bonuses": [
-        { "pierce": 1, "dmg": 0.10, "bossDmg": 0.18, "text": "弹幕穿透 +1 目标，全队增伤 +10%，对首领独立增伤 +18%" },
+        { "pierce": 1, "dmg": 0.1, "bossDmg": 0.18, "text": "弹幕穿透 +1 目标，全队增伤 +10%，对首领独立增伤 +18%" },
         { "pierce": 3, "dmg": 0.22, "bossDmg": 0.42, "text": "弹幕穿透 +3 目标，全队增伤 +22%，对首领独立增伤 +42%" }
       ]
     },
@@ -313,8 +484,8 @@
     "grav": {
       "name": "反重力推进器",
       "recipe": ["atk", "spd"],
-      "stats": { "atkPct": 0.26, "ratePct": 0.28, "rampRate": 0.03 },
-      "desc": "攻击+26%，攻速+28%；每次射击叠+3%攻速（上限+150%）并按50%转化为攻击%（星铁反重力皮靴！）"
+      "stats": { "atkPct": 0.24, "ratePct": 0.24, "rampRate": 0.025 },
+      "desc": "攻击+24%，攻速+24%；每次射击叠+2.5%攻速（上限+100%）并按35%转化为攻击%"
     },
     "beam": {
       "name": "死光超导主炮",
@@ -347,256 +518,376 @@
       "desc": "暴走充能+45%，击杀+30%掉币，每回合结束派息 +3 星币！"
     },
     "soul": {
-      "name": "止战金魂壁垒",
+      "name": "绝对壁垒核心",
       "recipe": ["def", "def"],
-      "stats": { "hpFlat": 620, "shieldRegen": 28 },
-      "desc": "护盾+620，战斗中每秒自动修复 28 点护盾"
+      "stats": { "hpFlat": 660, "hpPct": 0.16, "shieldRegen": 30, "shieldRegenPct": 0.018 },
+      "desc": "护盾+660与+16%，战斗中每秒修复 30+1.8% 最大护盾，铜墙铁壁！"
     },
     "moon": {
       "name": "原力月光护盾",
       "recipe": ["def", "eng"],
-      "stats": { "hpFlat": 400, "energyPct": 0.5, "odShield": 220 },
-      "desc": "护盾+400，充能+50%，每次超级暴走立即恢复 220 护盾"
+      "stats": { "hpFlat": 400, "hpPct": 0.08, "energyPct": 0.5, "odShield": 220, "odShieldPct": 0.12 },
+      "desc": "护盾+400与+8%，充能+50%，每次超级暴走立即恢复 220+12% 最大护盾"
+    },
+    "godslayer": {
+      "name": "弑神重炮",
+      "recipe": ["atk", "atk"],
+      "stats": { "atkPct": 0.58, "bossDmg": 0.28 },
+      "desc": "攻击力+58%，对位面首领与重型敌舰独立增伤 +28%，极致破甲重炮！"
+    },
+    "twinclock": {
+      "name": "双联超频仪",
+      "recipe": ["spd", "spd"],
+      "stats": { "ratePct": 0.58, "atkPct": 0.18 },
+      "desc": "攻速+58%，攻击+18%，让主C与后台支援进入疯狂极速倾泻！"
+    },
+    "starprism": {
+      "name": "星爆棱镜",
+      "recipe": ["crt", "crt"],
+      "stats": { "critRate": 0.48, "critDmg": 0.78 },
+      "desc": "暴击率+48%，暴击伤害+78%（溢出暴击率按1:1.5转为暴伤），毁天灭地！"
+    },
+    "goldcrown": {
+      "name": "复利金冠",
+      "recipe": ["eco", "eco"],
+      "stats": { "goldDrop": 0.36, "roundGold": 4, "goldToDmg": 0.006, "goldDmgCap": 0.5 },
+      "desc": "击杀+36%掉币，每回合派息 +4 星币，每10存款+6%增伤（上限+50%）！"
+    },
+    "bountygun": {
+      "name": "赏金猎手炮",
+      "recipe": ["atk", "eco"],
+      "stats": { "atkPct": 0.36, "goldDrop": 0.28, "roundGold": 2 },
+      "desc": "攻击+36%，击杀+28%掉币，每回合额外赏金 +2 星币，越打越富！"
+    },
+    "novacore": {
+      "name": "超新星爆核",
+      "recipe": ["atk", "eng"],
+      "stats": { "atkPct": 0.34, "energyPct": 0.65, "odDmg": 0.38 },
+      "desc": "攻击+34%，暴走充能+65%，超级暴走期间增伤 +38%！"
+    },
+    "aegiscoil": {
+      "name": "雷霆反击壁垒",
+      "recipe": ["crt", "def"],
+      "stats": { "hpFlat": 420, "critRate": 0.24, "critDmg": 0.38 },
+      "desc": "护盾+420，暴击+24%，暴伤+38%，攻守兼备的铁血暴击护盾！"
     },
     "omni": {
       "name": "超维战神模块",
       "recipe": ["any", "any"],
-      "stats": { "atkPct": 0.28, "ratePct": 0.24, "hpFlat": 260, "critRate": 0.18, "goldDrop": 0.14 },
-      "desc": "全能泛用装：攻击+28%，攻速+24%，护盾+260，暴击+18%，掉币+14%"
+      "stats": { "atkPct": 0.18, "ratePct": 0.16, "hpFlat": 240, "critRate": 0.14, "goldDrop": 0.12 },
+      "desc": "全能泛用装：攻击+18%，攻速+16%，护盾+240，暴击+14%，掉币+12%"
     }
   },
   "encounterTiers": [
     {
-      "id": "low", "name": "低危稳健遭遇",
-      "hpMult": 0.88, "dmgMult": 0.88, "cmdLossMult": 0.75,
-      "bonusGold": 5, "rewardBase": 1, "rewardAdv": 0, "rewardUnitCost": 0
+      "id": "low",
+      "name": "低危稳健遭遇",
+      "hpMult": 0.92,
+      "dmgMult": 0.9,
+      "cmdLossMult": 0.75,
+      "bonusGold": 6,
+      "rewardBase": 1,
+      "rewardAdv": 0,
+      "rewardUnitCost": 0
     },
     {
-      "id": "mid", "name": "中危悬赏遭遇",
-      "hpMult": 1.25, "dmgMult": 1.15, "cmdLossMult": 1.0,
-      "bonusGold": 10, "rewardBase": 2, "rewardAdv": 0, "rewardUnitCost": 2
+      "id": "mid",
+      "name": "中危悬赏遭遇",
+      "hpMult": 1.24,
+      "dmgMult": 1.14,
+      "cmdLossMult": 1.0,
+      "bonusGold": 12,
+      "rewardBase": 2,
+      "rewardAdv": 0,
+      "rewardUnitCost": 2
     },
     {
-      "id": "high", "name": "高危极限遭遇",
-      "hpMult": 1.65, "dmgMult": 1.38, "cmdLossMult": 1.3,
-      "bonusGold": 16, "rewardBase": 0, "rewardAdv": 1, "rewardUnitCost": 4
+      "id": "high",
+      "name": "高危极限遭遇",
+      "hpMult": 1.62,
+      "dmgMult": 1.35,
+      "cmdLossMult": 1.3,
+      "bonusGold": 18,
+      "rewardBase": 0,
+      "rewardAdv": 1,
+      "rewardUnitCost": 4
     }
   ],
   "stages": [
     {
-      "id": "1-1", "plane": 1, "step": 1, "name": "轨道前哨巡逻", "type": "normal",
-      "duration": 20, "baseGold": 5, "rewardItem": "base", "triggerStrategy": false, "boss": null,
+      "id": "1-1",
+      "plane": 1,
+      "step": 1,
+      "name": "轨道前哨巡逻",
+      "type": "normal",
+      "duration": 18,
+      "baseGold": 6,
+      "rewardItem": "base",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "星盟巡航机", "count": 6, "hp": 520, "dmg": 12, "fireRate": 0.65, "pattern": "aim", "lootPinata": false },
-        { "name": "蓝翼护卫舰", "count": 2, "hp": 1140, "dmg": 15, "fireRate": 0.58, "pattern": "fan3", "lootPinata": false }
+        { "name": "星盟巡航机", "count": 6, "hp": 410, "dmg": 10, "fireRate": 0.6, "pattern": "aim", "lootPinata": false },
+        { "name": "蓝翼护卫舰", "count": 2, "hp": 880, "dmg": 13, "fireRate": 0.55, "pattern": "fan3", "lootPinata": false }
       ]
     },
     {
-      "id": "1-2", "plane": 1, "step": 2, "name": "🎁 奖励关 · 水晶矿船护航", "type": "reward",
-      "duration": 18, "baseGold": 7, "rewardItem": "base", "triggerStrategy": false, "boss": null,
+      "id": "1-2",
+      "plane": 1,
+      "step": 2,
+      "name": "🎁 爆金福利 · 黄金宝库舰队",
+      "type": "reward",
+      "duration": 17,
+      "baseGold": 5,
+      "rewardItem": "base",
+      "triggerStrategy": true,
+      "boss": null,
       "enemies": [
-        { "name": "水晶运输机", "count": 8, "hp": 420, "dmg": 6, "fireRate": 0.28, "pattern": "aim", "lootPinata": true },
-        { "name": "黄金宝库舰", "count": 2, "hp": 1100, "dmg": 8, "fireRate": 0.32, "pattern": "fan3", "lootPinata": true }
+        { "name": "水晶运钞机", "count": 7, "hp": 420, "dmg": 5, "fireRate": 0.25, "pattern": "aim", "lootPinata": true },
+        { "name": "黄金宝库舰", "count": 2, "hp": 1150, "dmg": 7, "fireRate": 0.3, "pattern": "fan3", "lootPinata": true }
       ]
     },
     {
-      "id": "1-3", "plane": 1, "step": 3, "name": "霓虹航道防线", "type": "normal",
-      "duration": 20, "baseGold": 5, "rewardItem": "none", "triggerStrategy": false, "boss": null,
+      "id": "1-3",
+      "plane": 1,
+      "step": 3,
+      "name": "📦 空投补给 · 轨道军需三选一",
+      "type": "supply",
+      "duration": 0,
+      "baseGold": 7,
+      "rewardItem": "none",
+      "triggerStrategy": false,
+      "boss": null,
+      "enemies": []
+    },
+    {
+      "id": "1-4",
+      "plane": 1,
+      "step": 4,
+      "name": "⚔️ 高危遭遇 · 轨道赏金猎人",
+      "type": "encounter",
+      "duration": 22,
+      "baseGold": 7,
+      "rewardItem": "none",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "星盟巡航机", "count": 7, "hp": 840, "dmg": 14, "fireRate": 0.72, "pattern": "aim", "lootPinata": false },
-        { "name": "蓝翼重装舰", "count": 3, "hp": 1840, "dmg": 17, "fireRate": 0.66, "pattern": "fan3", "lootPinata": false }
+        { "name": "赏金重装舰", "count": 5, "hp": 2250, "dmg": 18, "fireRate": 0.78, "pattern": "fan3", "lootPinata": false },
+        { "name": "赏金突击首领", "count": 2, "hp": 4400, "dmg": 22, "fireRate": 0.84, "pattern": "fan5", "lootPinata": false }
       ]
     },
     {
-      "id": "1-4", "plane": 1, "step": 4, "name": "📦 打包补给 · 轨道军需空投", "type": "supply",
-      "duration": 0, "baseGold": 5, "rewardItem": "none", "triggerStrategy": false, "boss": null, "enemies": []
-    },
-    {
-      "id": "1-5", "plane": 1, "step": 5, "name": "⚔️ 遭遇关 · 轨道赏金猎人", "type": "encounter",
-      "duration": 22, "baseGold": 5, "rewardItem": "none", "triggerStrategy": false, "boss": null,
+      "id": "1-5",
+      "plane": 1,
+      "step": 5,
+      "name": "精英拦截 · 天枢重装编队",
+      "type": "normal",
+      "duration": 22,
+      "baseGold": 8,
+      "rewardItem": "base",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "赏金重装舰", "count": 5, "hp": 2100, "dmg": 18, "fireRate": 0.78, "pattern": "fan3", "lootPinata": false },
-        { "name": "赏金突击首领", "count": 2, "hp": 4000, "dmg": 22, "fireRate": 0.84, "pattern": "fan5", "lootPinata": false }
+        { "name": "天枢近卫机", "count": 7, "hp": 2350, "dmg": 18, "fireRate": 0.8, "pattern": "aim", "lootPinata": false },
+        { "name": "轨道猎杀舰", "count": 3, "hp": 5200, "dmg": 22, "fireRate": 0.84, "pattern": "ring", "lootPinata": false }
       ]
     },
     {
-      "id": "1-6", "plane": 1, "step": 6, "name": "天枢塔突破战", "type": "normal",
-      "duration": 21, "baseGold": 5, "rewardItem": "base", "triggerStrategy": true, "boss": null,
+      "id": "1-6",
+      "plane": 1,
+      "step": 6,
+      "name": "👑 位面首领 · 铁壁巡航母舰",
+      "type": "boss",
+      "duration": 30,
+      "baseGold": 11,
+      "rewardItem": "adv",
+      "triggerStrategy": false,
+      "boss": { "name": "铁壁巡航母舰", "hp": 46000, "dmg": 23, "fireRate": 1.08, "score": 700 },
       "enemies": [
-        { "name": "近卫战机", "count": 8, "hp": 1650, "dmg": 17, "fireRate": 0.78, "pattern": "aim", "lootPinata": false },
-        { "name": "天枢护航舰", "count": 4, "hp": 3450, "dmg": 21, "fireRate": 0.75, "pattern": "fan3", "lootPinata": false }
+        { "name": "护航机", "count": 5, "hp": 3100, "dmg": 16, "fireRate": 0.7, "pattern": "aim", "lootPinata": false }
       ]
     },
     {
-      "id": "1-7", "plane": 1, "step": 7, "name": "🎁 奖励关 · 星际运钞舰队", "type": "reward",
-      "duration": 18, "baseGold": 7, "rewardItem": "base", "triggerStrategy": false, "boss": null,
+      "id": "2-1",
+      "plane": 2,
+      "step": 1,
+      "name": "视界边缘突围",
+      "type": "normal",
+      "duration": 21,
+      "baseGold": 9,
+      "rewardItem": "base",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "运钞无人机", "count": 9, "hp": 1350, "dmg": 7, "fireRate": 0.3, "pattern": "aim", "lootPinata": true },
-        { "name": "金库旗舰", "count": 2, "hp": 3600, "dmg": 9, "fireRate": 0.36, "pattern": "ring", "lootPinata": true }
+        { "name": "暗影护卫舰", "count": 6, "hp": 4600, "dmg": 24, "fireRate": 0.84, "pattern": "fan3", "lootPinata": false },
+        { "name": "暗金撕裂舰", "count": 3, "hp": 7800, "dmg": 28, "fireRate": 0.88, "pattern": "spiral", "lootPinata": false }
       ]
     },
     {
-      "id": "1-8", "plane": 1, "step": 8, "name": "⚔️ 遭遇关 · 暗影精英伏击", "type": "encounter",
-      "duration": 23, "baseGold": 6, "rewardItem": "none", "triggerStrategy": false, "boss": null,
+      "id": "2-2",
+      "plane": 2,
+      "step": 2,
+      "name": "🎁 爆金福利 · 黑洞财宝舰队",
+      "type": "reward",
+      "duration": 18,
+      "baseGold": 9,
+      "rewardItem": "base2",
+      "triggerStrategy": true,
+      "boss": null,
       "enemies": [
-        { "name": "精英护卫舰", "count": 5, "hp": 3800, "dmg": 20, "fireRate": 0.82, "pattern": "fan3", "lootPinata": false },
-        { "name": "轨道猎杀舰", "count": 2, "hp": 7800, "dmg": 24, "fireRate": 0.88, "pattern": "ring", "lootPinata": false }
+        { "name": "引力采矿船", "count": 7, "hp": 3600, "dmg": 9, "fireRate": 0.32, "pattern": "aim", "lootPinata": true },
+        { "name": "黑洞宝藏舰", "count": 3, "hp": 7800, "dmg": 11, "fireRate": 0.36, "pattern": "ring", "lootPinata": true }
       ]
     },
     {
-      "id": "1-9", "plane": 1, "step": 9, "name": "📦 决战补给 · 首领前哨军需", "type": "supply",
-      "duration": 0, "baseGold": 5, "rewardItem": "none", "triggerStrategy": false, "boss": null, "enemies": []
+      "id": "2-3",
+      "plane": 2,
+      "step": 3,
+      "name": "📦 空投补给 · 跃迁王牌军需",
+      "type": "supply",
+      "duration": 0,
+      "baseGold": 10,
+      "rewardItem": "none",
+      "triggerStrategy": false,
+      "boss": null,
+      "enemies": []
     },
     {
-      "id": "1-10", "plane": 1, "step": 10, "name": "👑 位面首领 · 铁壁巡航母舰", "type": "boss",
-      "duration": 30, "baseGold": 8, "rewardItem": "adv", "triggerStrategy": false,
-      "boss": { "name": "铁壁巡航母舰", "hp": 49000, "dmg": 24, "fireRate": 1.08, "score": 700 },
+      "id": "2-4",
+      "plane": 2,
+      "step": 4,
+      "name": "⚔️ 高危遭遇 · 暗金赏金猎杀",
+      "type": "encounter",
+      "duration": 23,
+      "baseGold": 10,
+      "rewardItem": "none",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "护航机", "count": 5, "hp": 3200, "dmg": 16, "fireRate": 0.7, "pattern": "aim", "lootPinata": false }
+        { "name": "赏金撕裂舰", "count": 5, "hp": 14500, "dmg": 30, "fireRate": 0.92, "pattern": "fan5", "lootPinata": false },
+        { "name": "深空猎杀旗舰", "count": 3, "hp": 22500, "dmg": 34, "fireRate": 0.96, "pattern": "ring", "lootPinata": false }
       ]
     },
     {
-      "id": "2-1", "plane": 2, "step": 1, "name": "视界边缘交火", "type": "normal",
-      "duration": 22, "baseGold": 6, "rewardItem": "none", "triggerStrategy": false, "boss": null,
+      "id": "2-5",
+      "plane": 2,
+      "step": 5,
+      "name": "精英死战 · 奇点重巡舰队",
+      "type": "normal",
+      "duration": 23,
+      "baseGold": 11,
+      "rewardItem": "adv",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "暗影护卫舰", "count": 6, "hp": 3700, "dmg": 24, "fireRate": 0.82, "pattern": "fan3", "lootPinata": false },
-        { "name": "暗金撕裂舰", "count": 3, "hp": 6400, "dmg": 28, "fireRate": 0.86, "pattern": "spiral", "lootPinata": false }
+        { "name": "奇点卫士", "count": 6, "hp": 18000, "dmg": 32, "fireRate": 0.94, "pattern": "spiral", "lootPinata": false },
+        { "name": "暗金执行母舰", "count": 2, "hp": 36000, "dmg": 36, "fireRate": 0.98, "pattern": "ring", "lootPinata": false }
       ]
     },
     {
-      "id": "2-2", "plane": 2, "step": 2, "name": "🎁 奖励关 · 引力星矿潮汐", "type": "reward",
-      "duration": 18, "baseGold": 9, "rewardItem": "base", "triggerStrategy": false, "boss": null,
+      "id": "2-6",
+      "plane": 2,
+      "step": 6,
+      "name": "👑 位面首领 · 暗金撕裂霸主",
+      "type": "boss",
+      "duration": 34,
+      "baseGold": 14,
+      "rewardItem": "adv",
+      "triggerStrategy": false,
+      "boss": { "name": "暗金撕裂霸主", "hp": 245000, "dmg": 35, "fireRate": 1.24, "score": 1500 },
       "enemies": [
-        { "name": "引力采矿船", "count": 8, "hp": 2900, "dmg": 9, "fireRate": 0.34, "pattern": "aim", "lootPinata": true },
-        { "name": "黑洞宝藏舰", "count": 3, "hp": 6200, "dmg": 11, "fireRate": 0.38, "pattern": "ring", "lootPinata": true }
+        { "name": "黑洞近卫", "count": 6, "hp": 14000, "dmg": 26, "fireRate": 0.84, "pattern": "fan3", "lootPinata": false }
       ]
     },
     {
-      "id": "2-3", "plane": 2, "step": 3, "name": "暗物质风暴走廊", "type": "normal",
-      "duration": 22, "baseGold": 6, "rewardItem": "base", "triggerStrategy": false, "boss": null,
+      "id": "3-1",
+      "plane": 3,
+      "step": 1,
+      "name": "猩红前哨强攻",
+      "type": "normal",
+      "duration": 22,
+      "baseGold": 12,
+      "rewardItem": "base",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "虚影拦截舰", "count": 6, "hp": 6200, "dmg": 26, "fireRate": 0.86, "pattern": "fan3", "lootPinata": false },
-        { "name": "暗金撕裂舰", "count": 4, "hp": 10200, "dmg": 30, "fireRate": 0.9, "pattern": "fan5", "lootPinata": false }
+        { "name": "猩红突击舰", "count": 6, "hp": 18500, "dmg": 36, "fireRate": 0.96, "pattern": "fan5", "lootPinata": false },
+        { "name": "猩红重巡舰", "count": 4, "hp": 25500, "dmg": 40, "fireRate": 1.0, "pattern": "ring", "lootPinata": false }
       ]
     },
     {
-      "id": "2-4", "plane": 2, "step": 4, "name": "📦 打包补给 · 黑洞跃迁空投", "type": "supply",
-      "duration": 0, "baseGold": 6, "rewardItem": "none", "triggerStrategy": false, "boss": null, "enemies": []
-    },
-    {
-      "id": "2-5", "plane": 2, "step": 5, "name": "⚔️ 遭遇关 · 虚空赏金猎杀", "type": "encounter",
-      "duration": 24, "baseGold": 6, "rewardItem": "none", "triggerStrategy": false, "boss": null,
+      "id": "3-2",
+      "plane": 3,
+      "step": 2,
+      "name": "🎁 爆金福利 · 摩根皇家财库",
+      "type": "reward",
+      "duration": 18,
+      "baseGold": 13,
+      "rewardItem": "adv",
+      "triggerStrategy": true,
+      "boss": null,
       "enemies": [
-        { "name": "赏金撕裂舰", "count": 5, "hp": 13000, "dmg": 30, "fireRate": 0.92, "pattern": "fan5", "lootPinata": false },
-        { "name": "深空猎杀旗舰", "count": 3, "hp": 19500, "dmg": 34, "fireRate": 0.96, "pattern": "ring", "lootPinata": false }
+        { "name": "皇家金矿船", "count": 7, "hp": 15500, "dmg": 12, "fireRate": 0.36, "pattern": "aim", "lootPinata": true },
+        { "name": "造物主金库舰", "count": 3, "hp": 34000, "dmg": 15, "fireRate": 0.42, "pattern": "spiral", "lootPinata": true }
       ]
     },
     {
-      "id": "2-6", "plane": 2, "step": 6, "name": "奇点中枢攻坚战", "type": "normal",
-      "duration": 23, "baseGold": 6, "rewardItem": "base", "triggerStrategy": true, "boss": null,
+      "id": "3-3",
+      "plane": 3,
+      "step": 3,
+      "name": "📦 终极补给 · 造物主军火库",
+      "type": "supply",
+      "duration": 0,
+      "baseGold": 13,
+      "rewardItem": "none",
+      "triggerStrategy": false,
+      "boss": null,
+      "enemies": []
+    },
+    {
+      "id": "3-4",
+      "plane": 3,
+      "step": 4,
+      "name": "⚔️ 高危遭遇 · 终焉深渊试炼",
+      "type": "encounter",
+      "duration": 24,
+      "baseGold": 13,
+      "rewardItem": "none",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "奇点卫士", "count": 6, "hp": 16000, "dmg": 30, "fireRate": 0.92, "pattern": "spiral", "lootPinata": false },
-        { "name": "奇点重巡", "count": 3, "hp": 25000, "dmg": 34, "fireRate": 0.96, "pattern": "ring", "lootPinata": false }
+        { "name": "深渊毁灭舰", "count": 6, "hp": 31000, "dmg": 44, "fireRate": 1.06, "pattern": "spiral", "lootPinata": false },
+        { "name": "虚空审判舰", "count": 3, "hp": 52000, "dmg": 48, "fireRate": 1.1, "pattern": "ring", "lootPinata": false }
       ]
     },
     {
-      "id": "2-7", "plane": 2, "step": 7, "name": "🎁 奖励关 · 黄金奇点商队", "type": "reward",
-      "duration": 19, "baseGold": 9, "rewardItem": "base2", "triggerStrategy": false, "boss": null,
+      "id": "3-5",
+      "plane": 3,
+      "step": 5,
+      "name": "精英决战 · 暗黑意识体禁卫",
+      "type": "normal",
+      "duration": 24,
+      "baseGold": 14,
+      "rewardItem": "adv",
+      "triggerStrategy": false,
+      "boss": null,
       "enemies": [
-        { "name": "武装运宝船", "count": 8, "hp": 11500, "dmg": 10, "fireRate": 0.35, "pattern": "aim", "lootPinata": true },
-        { "name": "钻晶母船", "count": 3, "hp": 24000, "dmg": 13, "fireRate": 0.4, "pattern": "spiral", "lootPinata": true }
+        { "name": "意识体分舰", "count": 7, "hp": 31000, "dmg": 44, "fireRate": 1.08, "pattern": "fan5", "lootPinata": false },
+        { "name": "深渊统治舰", "count": 3, "hp": 54000, "dmg": 48, "fireRate": 1.12, "pattern": "ring", "lootPinata": false }
       ]
     },
     {
-      "id": "2-8", "plane": 2, "step": 8, "name": "⚔️ 遭遇关 · 暗金王牌舰队", "type": "encounter",
-      "duration": 24, "baseGold": 7, "rewardItem": "none", "triggerStrategy": false, "boss": null,
+      "id": "3-6",
+      "plane": 3,
+      "step": 6,
+      "name": "👑 终极首领 · 摩根虚空主宰",
+      "type": "boss",
+      "duration": 40,
+      "baseGold": 20,
+      "rewardItem": "none",
+      "triggerStrategy": false,
+      "boss": { "name": "摩根虚空主宰", "hp": 620000, "dmg": 46, "fireRate": 1.42, "score": 3500 },
       "enemies": [
-        { "name": "王牌暗金舰", "count": 6, "hp": 22000, "dmg": 33, "fireRate": 0.96, "pattern": "fan5", "lootPinata": false },
-        { "name": "暗金执行母舰", "count": 2, "hp": 44000, "dmg": 37, "fireRate": 1.0, "pattern": "ring", "lootPinata": false }
-      ]
-    },
-    {
-      "id": "2-9", "plane": 2, "step": 9, "name": "📦 决战补给 · 传奇战神空投", "type": "supply",
-      "duration": 0, "baseGold": 6, "rewardItem": "none", "triggerStrategy": false, "boss": null, "enemies": []
-    },
-    {
-      "id": "2-10", "plane": 2, "step": 10, "name": "👑 位面首领 · 暗金撕裂霸主", "type": "boss",
-      "duration": 34, "baseGold": 10, "rewardItem": "adv", "triggerStrategy": false,
-      "boss": { "name": "暗金撕裂霸主", "hp": 270000, "dmg": 36, "fireRate": 1.25, "score": 1500 },
-      "enemies": [
-        { "name": "黑洞近卫", "count": 6, "hp": 15000, "dmg": 26, "fireRate": 0.84, "pattern": "fan3", "lootPinata": false }
-      ]
-    },
-    {
-      "id": "3-1", "plane": 3, "step": 1, "name": "猩红前哨突围", "type": "normal",
-      "duration": 22, "baseGold": 7, "rewardItem": "base", "triggerStrategy": false, "boss": null,
-      "enemies": [
-        { "name": "猩红突击舰", "count": 6, "hp": 16500, "dmg": 36, "fireRate": 0.96, "pattern": "fan5", "lootPinata": false },
-        { "name": "猩红重巡舰", "count": 4, "hp": 21500, "dmg": 40, "fireRate": 1.0, "pattern": "ring", "lootPinata": false }
-      ]
-    },
-    {
-      "id": "3-2", "plane": 3, "step": 2, "name": "🎁 奖励关 · 摩根皇家财库", "type": "reward",
-      "duration": 19, "baseGold": 11, "rewardItem": "adv", "triggerStrategy": false, "boss": null,
-      "enemies": [
-        { "name": "皇家金矿船", "count": 8, "hp": 13500, "dmg": 12, "fireRate": 0.38, "pattern": "aim", "lootPinata": true },
-        { "name": "星海财宝方舟", "count": 2, "hp": 32000, "dmg": 15, "fireRate": 0.42, "pattern": "ring", "lootPinata": true }
-      ]
-    },
-    {
-      "id": "3-3", "plane": 3, "step": 3, "name": "血月航道血战", "type": "normal",
-      "duration": 23, "baseGold": 7, "rewardItem": "base", "triggerStrategy": false, "boss": null,
-      "enemies": [
-        { "name": "血月禁卫舰", "count": 6, "hp": 24000, "dmg": 40, "fireRate": 1.02, "pattern": "spiral", "lootPinata": false },
-        { "name": "虚空巡洋舰", "count": 2, "hp": 46000, "dmg": 44, "fireRate": 1.06, "pattern": "fan5", "lootPinata": false }
-      ]
-    },
-    {
-      "id": "3-4", "plane": 3, "step": 4, "name": "📦 打包补给 · 战神军团空投", "type": "supply",
-      "duration": 0, "baseGold": 7, "rewardItem": "none", "triggerStrategy": false, "boss": null, "enemies": []
-    },
-    {
-      "id": "3-5", "plane": 3, "step": 5, "name": "⚔️ 遭遇关 · 摩根近卫悬赏", "type": "encounter",
-      "duration": 24, "baseGold": 7, "rewardItem": "none", "triggerStrategy": false, "boss": null,
-      "enemies": [
-        { "name": "近卫猎杀舰", "count": 6, "hp": 29000, "dmg": 42, "fireRate": 1.05, "pattern": "ring", "lootPinata": false },
-        { "name": "虚空审判舰", "count": 3, "hp": 52000, "dmg": 46, "fireRate": 1.08, "pattern": "spiral", "lootPinata": false }
-      ]
-    },
-    {
-      "id": "3-6", "plane": 3, "step": 6, "name": "暗黑意识体前哨", "type": "normal",
-      "duration": 23, "baseGold": 7, "rewardItem": "adv", "triggerStrategy": true, "boss": null,
-      "enemies": [
-        { "name": "意识体分舰", "count": 7, "hp": 28000, "dmg": 43, "fireRate": 1.06, "pattern": "fan5", "lootPinata": false },
-        { "name": "意识体主力舰", "count": 3, "hp": 48000, "dmg": 48, "fireRate": 1.1, "pattern": "ring", "lootPinata": false }
-      ]
-    },
-    {
-      "id": "3-7", "plane": 3, "step": 7, "name": "🎁 奖励关 · 璀璨星钻宝库", "type": "reward",
-      "duration": 19, "baseGold": 11, "rewardItem": "adv", "triggerStrategy": false, "boss": null,
-      "enemies": [
-        { "name": "星钻运输舰", "count": 8, "hp": 20000, "dmg": 14, "fireRate": 0.4, "pattern": "aim", "lootPinata": true },
-        { "name": "造物主金库舰", "count": 3, "hp": 38000, "dmg": 17, "fireRate": 0.44, "pattern": "spiral", "lootPinata": true }
-      ]
-    },
-    {
-      "id": "3-8", "plane": 3, "step": 8, "name": "⚔️ 遭遇关 · 终焉深渊试炼", "type": "encounter",
-      "duration": 25, "baseGold": 8, "rewardItem": "none", "triggerStrategy": false, "boss": null,
-      "enemies": [
-        { "name": "深渊毁灭舰", "count": 7, "hp": 32000, "dmg": 46, "fireRate": 1.1, "pattern": "spiral", "lootPinata": false },
-        { "name": "深渊统治舰", "count": 3, "hp": 56000, "dmg": 50, "fireRate": 1.14, "pattern": "fan5", "lootPinata": false }
-      ]
-    },
-    {
-      "id": "3-9", "plane": 3, "step": 9, "name": "📦 终极补给 · 造物主军火库", "type": "supply",
-      "duration": 0, "baseGold": 8, "rewardItem": "none", "triggerStrategy": false, "boss": null, "enemies": []
-    },
-    {
-      "id": "3-10", "plane": 3, "step": 10, "name": "👑 终极首领 · 摩根虚空主宰", "type": "boss",
-      "duration": 40, "baseGold": 14, "rewardItem": "none", "triggerStrategy": false,
-      "boss": { "name": "摩根虚空主宰", "hp": 660000, "dmg": 48, "fireRate": 1.45, "score": 3500 },
-      "enemies": [
-        { "name": "虚空侍从", "count": 6, "hp": 30000, "dmg": 38, "fireRate": 0.92, "pattern": "fan3", "lootPinata": false }
+        { "name": "虚空侍从", "count": 6, "hp": 28000, "dmg": 36, "fireRate": 0.9, "pattern": "fan3", "lootPinata": false }
       ]
     }
   ]

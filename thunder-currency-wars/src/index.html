@@ -3,18 +3,16 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%25%27%20stop-color%3D%27%2338e0ff%27%2F%3E%3Cstop%20offset%3D%27100%25%27%20stop-color%3D%27%23ffd97d%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%23101524%27%2F%3E%3Cpath%20d%3D%27M32%208L48%2042L36%2038L32%2056L28%2038L16%2042Z%27%20fill%3D%27url(%23g)%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2728%27%20r%3D%274.5%27%20fill%3D%27%23fff%27%2F%3E%3C%2Fsvg%3E" />
 <title>雷霆货币战争：星海造物主</title>
-<style>
-/*__CSS__*/
-</style>
+<style>/*__CSS__*/</style>
 </head>
 <body>
 <div id="app">
   <!-- TOP HUD BAR: SERENE 3-ZONE 5-ANCHOR + MORE MENU LAYOUT -->
   <header class="topbar">
-    <!-- Zone 1: Stage Location + Merged Run Environment & Strategy Pill -->
     <div class="tb-zone tb-left">
-      <div class="stage-pill" title="当前位面与关卡进度">
+      <div class="stage-pill" title="当前位面与关卡进度（黄金18关）">
         <span class="stage-id" id="topStageId">1-1</span>
         <span class="stage-name" id="topStageName">轨道前哨巡逻</span>
       </div>
@@ -27,9 +25,8 @@
       </button>
     </div>
 
-    <!-- Zone 2: Core Survival & Economy KPIs -->
     <div class="tb-zone tb-center">
-      <div class="hp-box" id="topHpBox" title="指挥官生命值：归零时结束本局（战败不掉段）">
+      <div class="hp-box" id="topHpBox" title="指挥官生命值：归零时结束本局（战败永不掉段）">
         <span class="hp-fill-bg" id="topHpBarFill" style="width:100%"></span>
         <span class="hp-content">❤️ <span class="num-tab" id="topHp">100/100</span></span>
       </div>
@@ -43,10 +40,9 @@
         <div class="income-popover" id="incomePopover"></div>
       </div>
 
-      <div class="streak-box" id="topStreak" style="display:none" title="连胜或连败 2 场以上可获额外星币奖励"></div>
+      <div class="streak-box" id="topStreak" style="display:none" title="连胜或连败 2 场以上可获额外星币；3连败触发紧急军工空投翻盘！"></div>
     </div>
 
-    <!-- Zone 3: Strategy Guide + Overflow More Menu -->
     <div class="tb-zone tb-right">
       <button class="guide-pill" id="btnGuide" title="打开推荐阵容攻略与商店追踪">
         <span>📘</span>
@@ -70,7 +66,7 @@
             <span class="tm-switch" id="menuDetailSwitch">关</span>
           </button>
           <button class="tm-item" id="btnMenuMute" role="menuitem">
-            <span class="tm-left" id="menuMuteLabel">🔊 音效：开</span>
+            <span class="tm-left" id="menuMuteLabel">🔊 音效与BGM：开</span>
             <span class="tm-switch on" id="menuMuteSwitch">开</span>
           </button>
           <div class="tm-divider"></div>
@@ -111,7 +107,7 @@
         <div class="equip-hdr">
           <span class="equip-hdr-title">⚙️ 军械库 <small class="num-tab" id="armoryCountTxt">(0)</small></span>
           <div class="equip-hdr-btns">
-            <button class="wrench-btn" id="btnRecipeBook" title="查看全部 A+B 装备二合一配方">📖 合成表</button>
+            <button class="wrench-btn" id="btnRecipeBook" title="查看全部 15 种 A+B 装备二合一配方">📖 合成表</button>
           </div>
         </div>
         <div class="armory-smart-craft" id="armorySmartCraft" style="display:none"></div>
@@ -125,35 +121,44 @@
     <section class="center-stage">
       <!-- PREP VIEW -->
       <div class="prep-view" id="prepView">
-        <!-- 10-Stage Plane Progress Strip -->
+        <!-- 6-Stage Plane Progress Strip -->
         <div class="plane-roadmap" id="planeRoadmap"></div>
 
-        <!-- Unified Enemy Scout + Tactical Readiness Gauge (Eliminates Evaluation Gulf!) -->
+        <!-- Unified Enemy Scout + Tactical Readiness Gauge -->
         <div class="enemy-scout" id="enemyScout">
           <div class="scout-left">
             <span class="scout-badge" id="scoutBadge">🛸 常规</span>
             <div class="scout-text">
               <div class="scout-title" id="scoutTitle">1-1 轨道前哨巡逻</div>
-              <div class="scout-meta" id="scoutAffix">通奖：+5币 +1散件</div>
+              <div class="scout-meta" id="scoutAffix">通奖：+6币 +1散件</div>
             </div>
             <div class="scout-enemies" id="scoutIcons"></div>
           </div>
           <div class="readiness-card" id="readinessCard" title="基于与战斗引擎完全一致的五大乘区公式实时推算">
             <div class="readiness-top">
-              <span class="readiness-pill ok" id="readinessBadge">✅ 火力充足</span>
+              <span class="readiness-pill ok" id="readinessBadge">✅ 稳赢</span>
               <span class="readiness-nums num-tab" id="readinessNums">输出 0/s · 需求 0/s</span>
             </div>
             <div class="readiness-bar"><div class="readiness-fill ok" id="readinessFill" style="width:100%"></div></div>
           </div>
         </div>
 
-        <!-- Spatial Battlefield Board (Top-to-Bottom: Frontline -> Backline -> Bench) -->
+        <!-- Lightweight Non-Blocking 1-Line Onboarding Bubble (Zero Screen Blocking!) -->
+        <div class="onboarding-bubble" id="onboardingBubble" style="display:none">
+          <span class="ob-text" id="onboardingBubbleText">⚡ 商店已刷出第 3 张同名战机，点一下立即三合一炸裂 2★！</span>
+          <button type="button" class="ob-close" id="btnCloseOnboardBubble" aria-label="关闭提示">✕</button>
+        </div>
+
+        <!-- Mobile Compact Synergy Strip (<=920px visible right above the board!) -->
+        <div class="mob-syn-strip" id="mobSynStrip"></div>
+
+        <!-- Spatial Battlefield Board -->
         <div class="board-section" id="boardSection">
           <div class="row-block front-row">
-            <div class="row-hdr" title="出击接敌 · 领航或手动躲弹 · 推荐站位战机激活 +25% 攻击 / +15% 攻速">
+            <div class="row-hdr" title="出击接敌 · 最强战机作为居中旗舰 · 推荐排战机激活 +25% 攻击 / +15% 攻速">
               <div class="row-title-group">
                 <span class="row-tag front">✈️ 前台主战</span>
-                <span class="row-plain-desc">接敌躲弹 · 赋能+25%</span>
+                <span class="row-plain-desc">居中旗舰 · 赋能+25% · 右键查看情报</span>
               </div>
               <span class="row-cap num-tab" id="frontCapTxt">0/4</span>
             </div>
@@ -161,10 +166,10 @@
           </div>
 
           <div class="row-block back-row">
-            <div class="row-hdr" title="全程免伤 · 自动齐射支援 · 推荐站位战机激活 +25% 攻击">
+            <div class="row-hdr" title="全程免伤 · 空战中实时闪现进场秀大招 · 推荐排激活 +25% 攻击">
               <div class="row-title-group">
                 <span class="row-tag back">🛰️ 后台支援</span>
-                <span class="row-plain-desc">免伤支援 · 赋能+25%</span>
+                <span class="row-plain-desc">免伤闪现支援 · 赋能+25%</span>
               </div>
               <span class="row-cap num-tab" id="backCapTxt">0/6</span>
             </div>
@@ -172,7 +177,7 @@
           </div>
 
           <div class="row-block bench-row">
-            <div class="row-hdr" title="拖拽换位或上阵 · 同名 3 架自动三合一升星 · 拖至底栏快速出售回收星币">
+            <div class="row-hdr" title="拖拽换位或上阵 · 同名 3 架自动三合一升星 · 拖至底栏出售">
               <div class="row-title-group">
                 <span class="row-tag bench">📦 备战机库</span>
                 <span class="row-plain-desc">3架升星 · 拖底栏出售</span>
@@ -183,11 +188,11 @@
           </div>
         </div>
 
-        <!-- Focused Action Bar (Single Primary CTA - Hick's Law) -->
+        <!-- Focused Action Bar -->
         <div class="prep-actions">
           <div class="deploy-summary">
             <div class="deploy-counter">
-              出战人口 <strong class="num-tab" id="deployCount">2 / 3</strong>
+              出战人口 <strong class="num-tab" id="deployCount">3 / 3</strong>
             </div>
             <button type="button" class="deploy-warn-pill" id="deployWarnPill" style="display:none">还可上阵 +1</button>
             <div class="squad-vital-chips num-tab">
@@ -220,16 +225,12 @@
               </div>
             </div>
             <div class="combat-top-row">
-              <div class="combat-timer num-tab" id="combatTimer">⏱ 20s · 敌 0</div>
-              <div class="combat-hint-pill" id="combatPilotHint">可随时拖拽/WASD接管</div>
+              <div class="combat-timer num-tab" id="combatTimer">⏱ 18s · 敌 0</div>
+              <div class="combat-hint-pill" id="combatPilotHint">🤖 领航中 · 拖拽触发王牌手操</div>
             </div>
           </div>
 
           <div class="combat-bottom-overlay">
-            <div class="combat-onboarding-tip" id="combatOnboardingTip">
-              <span>💡 自动领航已开（<span class="lbl-full">拖拽/WASD接管</span><span class="lbl-short">按住滑动接管</span>）· 擦弹充能 · 危急点 <b>💥爆弹</b> 清屏</span>
-              <button class="cot-close" id="btnCloseCombatTip">知道了</button>
-            </div>
             <div class="support-strip" id="supportStrip"></div>
           </div>
 
@@ -248,7 +249,7 @@
               <button class="toggle-pill on" id="btnAutoPilot">🤖 领航:开</button>
               <button class="toggle-pill" id="btnSpeed">⏩ 1x</button>
               <button class="toggle-pill" id="btnPause" title="快捷键 [P]：暂停或继续战斗">⏸</button>
-              <button class="bomb-btn" id="btnBomb" title="快捷键 [B]：清空全屏敌弹并造成巨额伤害">💥 爆弹(<span class="num-tab" id="bombCountTxt">1</span>)</button>
+              <button class="bomb-btn" id="btnBomb" title="快捷键 [B]：释放旗舰冲击波，敌弹全转金色星币与暴走能量！">💥 爆弹(<span class="num-tab" id="bombCountTxt">1</span>)</button>
             </div>
           </div>
         </div>
@@ -272,9 +273,17 @@
     </aside>
   </main>
 
+  <!-- 3.5s FLOATING UNDO-SELL PROTECTION BAR -->
+  <div class="undo-sell-bar" id="undoSellBar" aria-live="polite">
+    <div class="usb-content">
+      <span class="usb-text" id="undoSellText">已出售【战机】</span>
+      <button type="button" class="usb-btn" id="btnUndoSell">↩️ 撤销出售</button>
+    </div>
+    <div class="usb-track"><div class="usb-fill" id="undoSellTimerFill" style="width:100%"></div></div>
+  </div>
+
   <!-- BOTTOM SHOP DOCK (+ DIRECT DRAG-TO-SELL DROP ZONE OVERLAY) -->
   <footer class="shop-dock" id="shopDock">
-    <!-- Giant Fitts's-Law Sell Drop Zone shown while dragging any unit! -->
     <div class="sell-drop-overlay" id="sellDropOverlay">
       <div class="sell-drop-inner">
         <span class="sell-drop-ic">💰</span>
@@ -306,17 +315,36 @@
       </button>
       <div class="sub-ctrl-row no-sell" id="shopSubCtrlRow">
         <button class="mini-ctrl-btn" id="btnLockShop" title="锁定当前商店，下回合不自动刷新">🔓 锁定</button>
-        <button class="mini-ctrl-btn" id="btnSellUnit" style="display:none" title="快捷键 [E]：出售当前选中的战机（也可右键或直接拖拽战机到商店区出售）">💰 出售</button>
+        <button class="mini-ctrl-btn" id="btnSellUnit" style="display:none" title="快捷键 [E]：出售当前选中的战机（也可直接拖拽到商店底栏出售；2★/3★/5费支持3.5秒撤销）">💰 出售</button>
       </div>
     </div>
   </footer>
 </div>
 
+<!-- NON-BLOCKING 0.9s CINEMATIC HYPE BANNER (3★ / 5-COST / MAX SYNERGY / ADV GEAR!) -->
+<div class="hype-banner" id="hypeBanner" aria-live="polite">
+  <div class="hype-sheen"></div>
+  <div class="hype-inner">
+    <div class="hype-portrait-wrap">
+      <img class="hype-img" id="hypeImg" alt="" />
+    </div>
+    <div class="hype-copy">
+      <div class="hype-kicker" id="hypeKicker">✨ LEGENDARY AWAKENING</div>
+      <div class="hype-title" id="hypeTitle">三星王牌觉醒！</div>
+      <div class="hype-sub" id="hypeSub">战力与终极弹幕形态全面质变！</div>
+    </div>
+  </div>
+</div>
+
 <!-- FLOATING TOAST HOST -->
 <div id="toastHost"></div>
 
-<!-- INTERACTIVE 7-STEP SPOTLIGHT ONBOARDING TUTORIAL -->
+<!-- OPTIONAL INTERACTIVE 7-STEP SPOTLIGHT TUTORIAL (NEVER AUTO-FORCED ON START!) -->
 <div class="tut-layer" id="tutLayer" aria-live="polite">
+  <div class="tut-mask" id="tutMaskTop"></div>
+  <div class="tut-mask" id="tutMaskBottom"></div>
+  <div class="tut-mask" id="tutMaskLeft"></div>
+  <div class="tut-mask" id="tutMaskRight"></div>
   <div class="tut-spotlight" id="tutSpotlight"></div>
   <div class="tut-card" id="tutCard">
     <div class="tut-card-top">
@@ -347,53 +375,58 @@
   </div>
 </div>
 
-<!-- START SCREEN MODAL (3-STEP VISUAL MENTAL MODEL) -->
+<!-- REVITALIZED SCI-FI STARSHIP WARLORD START SCREEN MODAL -->
 <div class="overlay show" id="startModal">
-  <div class="modal-box" style="max-width:810px">
+  <div class="modal-box start-modal-box" style="max-width:840px">
+    <div class="start-bg-fx" aria-hidden="true"></div>
     <div class="modal-body start-modal-body">
       <div class="start-hero">
         <div class="hero-main-col">
           <div class="hero-head-block">
-            <span class="hero-badge">雷霆战机弹幕空战 × 星铁货币战争自走棋</span>
+            <span class="hero-badge">⚡ 弹幕肉鸽空战 × 星铁货币战争自走棋</span>
             <h1 class="hero-title">雷霆货币战争<span class="hero-title-sep">：</span><br class="hero-title-br"/>星海造物主</h1>
             <p class="hero-sub">
-              开局 <b>Lv.3 三人口</b>，遵循星铁货币战争经典规则：<b>存 50 币吃满 +5 利息</b>、<b>限量公共卡池</b>、<b>五大乘区构筑</b>，通关三大位面 30 关冲击 <b>A8 财富造物主</b>！
+              黄金 <b>18 关</b> 10 分钟高能爽局！开局 <b>15 秒三合一金光升星</b>、<b>6 后台战机实景闪现秀大招</b>、<b>15 大战神神装二合一</b>，冲击 <b>A8 财富造物主</b>！
             </p>
           </div>
-          <div class="hero-steps">
-            <div class="hero-step">
-              <span class="step-num">1</span>
-              <div><b>攒币吃息 · 买机升星</b><span>每存 10 币多 +1 利息（上限 +5）；3 架同名自动升星，商店够数可一键买齐直升！</span></div>
+          <div class="hero-pillars">
+            <div class="hero-pillar">
+              <span class="hp-ic">🪙</span>
+              <div><b>赌狗复利 · 三合一炸裂</b><span>存 50 币吃满 +5 息，限量公共卡池追 3★ 传奇战神</span></div>
             </div>
-            <div class="hero-step">
-              <span class="step-num">2</span>
-              <div><b>前 4 主战 · 后 6 免伤</b><span>拖拽编排站位：前台主战躲弹，后台免伤自动支援；2 件散件直接合成战神神装！</span></div>
+            <div class="hero-pillar">
+              <span class="hp-ic">⚡</span>
+              <div><b>6 机后台闪现 · 6 大进化弹幕</b><span>激光/导弹/烈焰/冰晶/链雷/双刃月牙，1★→3★ 核爆质变</span></div>
             </div>
-            <div class="hero-step">
-              <span class="step-num">3</span>
-              <div><b>弹幕激战 · 暴走清屏</b><span><span class="kbd-only">开战自动领航（随时可拖拽/WASD接管），攒满能量触发超级暴走，按 <b>[B]</b> 清屏爆弹！</span><span class="touch-only">开战自动领航，按住屏幕滑动接管，攒满能量自动暴走，点爆弹一键清屏！</span></span></div>
+            <div class="hero-pillar">
+              <span class="hp-ic">👑</span>
+              <div><b>王牌手操加暴击 · 爆弹转金币雨</b><span>自动领航随时拖拽接管，擦弹爆星币 + 暴走全屏清弹！</span></div>
             </div>
           </div>
           <div class="hero-cta-block" id="heroCtaBlock">
             <button class="btn-gold btn-resume-main" id="btnResumeGame" style="display:none">▶️ 继续征程</button>
             <div class="hero-cta-row">
-              <button class="btn-gold" id="btnStartGame" style="font-size:14.5px;padding:10px 22px">🚀 开始晋升挑战</button>
-              <button class="btn-ghost" id="btnStartGuide">📘 阵容攻略</button>
-              <button class="btn-ghost" id="btnStartLadder">🏆 职级天梯</button>
-              <button class="btn-ghost" id="btnStartAch">🏅 成就馆</button>
+              <button class="btn-gold btn-hero-launch" id="btnStartGame">🚀 立即出击 · 冲刺星海</button>
+              <button class="btn-ghost" id="btnStartGuide">📘 攻略</button>
+              <button class="btn-ghost" id="btnStartLadder">🏆 天梯</button>
+              <button class="btn-ghost" id="btnStartAch">🏅 成就</button>
             </div>
           </div>
           <div class="hero-tut-link-row">
-            <button class="tut-entry-pill" id="btnStartTutorial">🎓 新手手把手互动教学（60秒包会）➜</button>
+            <button class="tut-entry-pill" id="btnStartTutorial">🎓 需要手把手引导？点此开启 60 秒互动教学 ➜</button>
           </div>
         </div>
         <div class="hero-showcase">
-          <img class="hero-mecha" id="heroShowcaseImg" alt="雷霆战神" />
+          <div class="hero-aura-ring" aria-hidden="true"></div>
+          <div class="hero-mecha-stage">
+            <img class="hero-mecha" id="heroShowcaseImg" alt="雷霆战神" />
+            <span class="hero-mecha-tag">★ 5费传奇战神 · 自由悍将</span>
+          </div>
           <div class="rank-card-preview">
             <div class="rank-preview-lbl">云端存档 · 当前职级（战败永不掉段）</div>
             <div class="rank-preview-val" id="startRankVal">A1 青铜Ⅰ</div>
-            <div class="rank-preview-diff num-tab" id="startDiffPreview">位面Ⅲ难度：血量 ×1.00 · 火力 ×1.00</div>
-            <div class="rank-preview-rule">残血 ≥70 连跳 +3 阶 · ≥40 连跳 +2 阶 · 同段位先达者居前</div>
+            <div class="rank-preview-diff num-tab" id="startDiffPreview">位面Ⅲ总倍率：血量 ×1.82 · 火力 ×1.92 · 射速 ×1.20</div>
+            <div class="rank-preview-rule">18关全通剩血 ≥70 连跳 +3 阶 · 同段位先达者居前</div>
           </div>
         </div>
       </div>
@@ -401,7 +434,7 @@
   </div>
 </div>
 
-<!-- RUN-START INVESTMENT ENVIRONMENT 3-CHOOSE-1 MODAL (HSR CURRENCY WARS SIGNATURE!) -->
+<!-- RUN-START INVESTMENT ENVIRONMENT 3-CHOOSE-1 MODAL -->
 <div class="overlay" id="envModal">
   <div class="modal-box" style="max-width:820px">
     <div class="modal-hdr">
@@ -409,8 +442,21 @@
       <button class="btn-ghost" id="btnRefreshEnv">🔄 免费重抽环境 (1次)</button>
     </div>
     <div class="modal-body">
-      <p class="modal-lead">投资环境决定整局的经济与作战规则，请结合你的心仪流派选择一项开局：</p>
+      <p class="modal-lead">投资环境决定整局的经济与作战规则，选完立刻进场 15 秒合 2★ 开爽：</p>
       <div class="strat-grid" id="envGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 3-LOSS STREAK EMERGENCY ARMORY AIRDROP MODAL -->
+<div class="overlay" id="lossAirdropModal">
+  <div class="modal-box" style="max-width:680px">
+    <div class="modal-hdr">
+      <h2 id="lossAirdropTitle">🪂 3 连败紧急军工空投 · 逆风收菜翻盘！</h2>
+    </div>
+    <div class="modal-body">
+      <p class="modal-lead">星海后勤总部侦测到你已连续受挫，立即空投翻盘大礼！请选择一项立即扭转战局：</p>
+      <div class="strat-grid loss-airdrop-grid" id="lossAirdropGrid"></div>
     </div>
   </div>
 </div>
@@ -444,13 +490,13 @@
 
 <!-- ENCOUNTER DIFFICULTY 3-CHOOSE-1 MODAL -->
 <div class="overlay" id="encounterModal">
-  <div class="modal-box" style="max-width:820px">
+  <div class="modal-box" style="max-width:840px">
     <div class="modal-hdr">
       <h2 id="encounterModalTitle">⚔️ 星海遭遇战 · 自选悬赏难度</h2>
       <button class="btn-ghost" data-close="encounterModal">先回去整备</button>
     </div>
     <div class="modal-body">
-      <p class="modal-lead" id="encounterLead">根据下方战备预估量力而行！高危胜利必爆<b>战神进阶装 + 高费战机 + 16 星币</b>。</p>
+      <p class="modal-lead" id="encounterLead">根据下方战备预估与敌方词条量力而行！高危胜利必爆<b>战神进阶装 + 高费战机 + 18 星币</b>。</p>
       <div class="strat-grid" id="encounterGrid"></div>
     </div>
   </div>
@@ -463,7 +509,7 @@
       <h2 id="strategyModalTitle">📊 星海投资策略 · 三选一</h2>
     </div>
     <div class="modal-body">
-      <p class="modal-lead">永久生效的强力投资协议，决定你的后期上限：</p>
+      <p class="modal-lead">永久改变规则的强力投资协议，决定你的后期上限与翻盘爆发力：</p>
       <div class="strat-grid" id="strategyGrid"></div>
     </div>
   </div>
@@ -485,9 +531,9 @@
 
 <!-- GEAR SYNTHESIS RECIPE BOOK MODAL -->
 <div class="overlay" id="recipeModal">
-  <div class="modal-box" style="max-width:800px">
+  <div class="modal-box" style="max-width:840px">
     <div class="modal-hdr">
-      <h2>⚙️ 装备二合一合成图鉴（散件 A + 散件 B ➜ 进阶神装）</h2>
+      <h2>⚙️ 装备二合一合成图鉴（15 大专属神装配方）</h2>
       <button class="btn-ghost" data-close="recipeModal">关闭</button>
     </div>
     <div class="modal-body" id="recipeModalBody"></div>
@@ -513,7 +559,7 @@
       <button class="btn-ghost" data-close="ladderModal">关闭</button>
     </div>
     <div class="modal-body">
-      <p class="modal-lead">对齐星铁货币战争晋升规则：<b>战败永不掉段</b>；通关剩血 ≥70 连跳 +3 阶、≥40 连跳 +2 阶！全服按最高段位排序，同段位先达者居前。</p>
+      <p class="modal-lead">对齐星铁货币战争晋升规则：<b>战败永不掉段</b>；A5 紫金及以下通关 18 关剩血 ≥70 连跳 +3 阶、≥40 连跳 +2 阶（A6 最高 +2 阶，A7+ 逐阶晋升）！全服按最高段位排序，同段位先达者居前。</p>
       <div class="ladder-grid" id="ladderGrid"></div>
     </div>
   </div>
@@ -543,7 +589,7 @@
   </div>
 </div>
 
-<!-- HELP MODAL (VISUAL QUICK-REFERENCE CARDS + REPLAY INTERACTIVE TUTORIAL) -->
+<!-- HELP MODAL -->
 <div class="overlay" id="helpModal">
   <div class="modal-box" style="max-width:720px">
     <div class="modal-hdr">
@@ -558,20 +604,20 @@
     <div class="modal-body">
       <div class="help-cards">
         <div class="help-card">
-          <div class="hc-title">🪙 经济与复利（星铁货币战争）</div>
-          <p>开局 <b>Lv.3（3人口）</b>，等级即上阵上限（Lv.10 = 10人口）。每存 <b>10 星币</b>每轮多拿 <b>+1 利息</b>（基础上限 50 币拿 +5 息）。1 费全星级、高费 1★ 均<b>原价无损出售</b>！</p>
+          <div class="hc-title">🪙 黄金 18 关经济与保息购卡</div>
+          <p>开局 <b>Lv.3（3人口）</b>，每轮自动 +4 经验轻松冲 8~10 人口！点击商店卡 / 按 <code>1~5</code> 永远只稳妥买 1 张绝不偷破利息；想一键买齐多张升星请点卡片底部金色按钮（破息会标红预警）。<b>3 连败触发紧急军工空投</b>助你收菜翻盘！</p>
         </div>
         <div class="help-card">
-          <div class="hc-title">✈️ 前台主战 vs 🛰️ 后台支援</div>
-          <p><b>前台（最多4席）</b>亲自飞入航道迎敌躲弹；<b>后台（最多6席）</b>在后方全程免伤自动齐射。把战机摆在推荐排可激活 <b>+25% 位置赋能</b>（错排会出现琥珀色提醒）。支持<b>直接拖拽</b>换位与出售！</p>
+          <div class="hc-title">✈️ 居中旗舰 · 后台 6 机闪现秀大招</div>
+          <p><b>前台（最多4席）</b>最强机体居中锚定核心，其余僚机环绕护航；<b>后台（最多6席）</b>免伤且每次充能完毕都会闪现进场发射专属弹幕！棋盘<b>右键统一查看情报绝不误卖</b>，出售 2★/3★ 或 5 费享 <b>3.5 秒撤销保护</b>！</p>
         </div>
         <div class="help-card">
-          <div class="hc-title">⚙️ 装备合成与五大乘区</div>
-          <p>2 件简易散件拖到同一架战机即合成<b>战神进阶装</b>，或在军械库顶部/右侧面板点<b>「⚡ 一键合成」</b>；点选战机后在右侧点<b>「🔧 卸装」</b>可免费重配。伤害按 <b>攻击% × 增伤% × 射速/排数 × 双暴 × 易伤</b> 独立乘算！</p>
+          <div class="hc-title">👑 王牌手操增益 & 15 大神装配方</div>
+          <p>战斗中拖拽/WASD 激活<b>「👑 王牌手操」</b>：擦弹掉星币碎片 +8% 暴走能量 + 最高 <b>+15% 全队暴击率</b>，按住 <code>Shift</code> 可精密低速微调！2 件散件自动锻造 <b>15 种专属神装</b>，点选战机右侧可随时免费卸装。</p>
         </div>
         <div class="help-card">
           <div class="hc-title">🎮 快捷操作与云端续玩</div>
-          <p><code>拖拽</code> 换位/穿装/拖到底栏出售 · <code>1~5</code> 买商店卡 · <code>Space</code> 出击 · <code>D</code> 刷店 · <code>F</code> 买经验 · <code>E</code> 出售 · <code>P</code> 暂停 · <code>B</code> 爆弹 · <code>Esc</code> 关窗。每回合自动保存至本地与轻舟云端，随时点右上 <b>☰</b> 返回大厅或切换<b>详细数值模式</b>！</p>
+          <p><code>拖拽</code> 换位/穿装/拖到底栏出售 · <code>1~5</code> 稳买单张 · <code>Space</code> 出击 · <code>D</code> 刷店 · <code>F</code> 买经验 · <code>E</code> 出售 · <code>Shift</code> 低速微调 · <code>P</code> 暂停 · <code>B</code> 爆弹转星币雨 · <code>Esc</code> 关窗。每回合自动同步云端进度！</p>
         </div>
       </div>
     </div>
@@ -598,23 +644,25 @@
   </div>
 </div>
 
-<!-- SETTLEMENT MODAL -->
+<!-- SETTLEMENT MODAL (TOP5 ANIMATED DPS + SMART REGRET HOOK + MULTI-STEP PROMO!) -->
 <div class="overlay" id="settleModal">
-  <div class="modal-box" style="max-width:700px">
+  <div class="modal-box" style="max-width:740px">
     <div class="modal-body settle-modal-body">
       <div class="settle-banner" id="settleBanner">
         <h1 id="settleTitle">🎉 位面全通 · 胜利结算</h1>
         <p class="settle-sub" id="settleSub">摩根虚空主宰已溃败！</p>
       </div>
-      <div class="rank-promo-box">
+      <div class="rank-promo-box" id="rankPromoBox">
         <div class="promo-tag" id="settlePromoTag">职级晋升成功！</div>
         <div class="promo-trans" id="settleRankTransition">A1 青铜Ⅰ → A1 青铜Ⅱ</div>
         <div class="promo-note" id="settleCloudNote">已同步云端存档并提交至轻舟排行榜</div>
       </div>
+      <div class="settle-hook-card" id="settleHookCard" style="display:none"></div>
       <div class="settle-stats num-tab" id="settleStats"></div>
+      <div class="settle-dps-card" id="settleDpsTop5" style="display:none"></div>
       <div class="settle-lineup-card" id="settleLineup"></div>
       <div class="settle-actions">
-        <button class="btn-gold" id="btnPlayAgain" style="padding:11px 30px;font-size:14.5px">🔄 再来一局</button>
+        <button class="btn-gold btn-play-again-glow" id="btnPlayAgain" style="padding:11px 32px;font-size:15px">🔥 再来一局 · 冲刺下一段位！</button>
         <button class="btn-ghost" id="btnBackHome">🏠 返回大厅</button>
       </div>
     </div>
@@ -624,7 +672,6 @@
 <script>
 const ASSETS = /*__ASSETS__*/;
 const BALANCE_CONFIG = /*__BALANCE__*/;
-/*__JS__*/
-</script>
+/*__JS__*/</script>
 </body>
 </html>
