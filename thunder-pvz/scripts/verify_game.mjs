@@ -51,7 +51,21 @@ for (let s = 1; s <= 100; s++) {
   if (st.bossId && ENEMIES[st.bossId]?.isElite) midStages++;
   const rec = getRecommendedDeck(st, s - 1, 0);
   if (rec.length < 6) errors.push(`Stage ${s} recommended deck too small: ${rec.length}`);
+  if (s <= 10 && st.waves[0].spawns[0].delay > 3.5) {
+    errors.push(`Stage ${s} Wave 1 first enemy delay too slow: ${st.waves[0].spawns[0].delay}s`);
+  }
 }
+
+// 3b. Verify compressed 1..35 unlock curve (every stage 1..5 unlocks a new unit, all 22 unlocked by Stage 35 clear!)
+const maxUnlockStage = Math.max(...UNITS.map(u => u.unlockStage));
+if (maxUnlockStage > 36) errors.push(`Expected all 22 units unlocked by Stage 35 clear (unlockStage<=36), got ${maxUnlockStage}`);
+for (let s = 1; s <= 5; s++) {
+  const unlockedOnClear = UNITS.filter(u => u.unlockStage === s + 1);
+  if (!unlockedOnClear.length) errors.push(`Stage ${s} clear should unlock a new unit!`);
+}
+if (!ENEMIES.mb01.chargeSkill) errors.push('Stage 5 elite mb01 missing interruptible chargeSkill');
+if (!ENEMIES.boss01.bossSkills.includes('orbital_beam')) errors.push('Stage 10 boss01 missing orbital_beam telegraph');
+if (!ENEMIES.boss01b.bossSkills.includes('orbital_beam')) errors.push('Stage 20 boss01b missing orbital_beam telegraph');
 
 // 4. Verify Daily Challenge determinism & variety
 const d1a = buildDailyChallenge('2026-12-25');

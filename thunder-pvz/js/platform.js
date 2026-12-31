@@ -45,7 +45,8 @@ class QingzhouPlatform {
       bestEndlessWave: 0,       // highest endless wave cleared
       bestEndlessAt: 0,         // ms timestamp when player FIRST reached bestEndlessWave
       dailyRecords: {},         // { "2026-12-25": { score, won, clearSec, mowersLeft } }
-      savedDeck: ['p06', 'p01', 'p07', 'p08', 'p02', 'p03', 'p05', 'm00'],
+      savedDeck: ['p06', 'p01', 'p02', 'p07', 'p08', 'p03', 'p05', 'm00'],
+      savedSkills: ['blackhole', 'railgun'],
       autoMagnet: true,
       tutorialSeen: false,
       totalKills: 0,
@@ -102,6 +103,7 @@ class QingzhouPlatform {
       ...(cloud.unlockedAchievements || []),
     ]));
 
+    const preferLocal = (local.updatedAt || 0) >= (cloud.updatedAt || 0);
     return {
       ...base,
       ...cloud,
@@ -116,9 +118,15 @@ class QingzhouPlatform {
       totalBattles: Math.max(local.totalBattles || 0, cloud.totalBattles || 0),
       tutorialSeen: Boolean(local.tutorialSeen || cloud.tutorialSeen),
       unlockedAchievements: ach,
-      savedDeck: (local.updatedAt || 0) >= (cloud.updatedAt || 0)
+      autoMagnet: preferLocal
+        ? (local.autoMagnet !== undefined ? local.autoMagnet : (cloud.autoMagnet !== undefined ? cloud.autoMagnet : base.autoMagnet))
+        : (cloud.autoMagnet !== undefined ? cloud.autoMagnet : (local.autoMagnet !== undefined ? local.autoMagnet : base.autoMagnet)),
+      savedDeck: preferLocal
         ? (local.savedDeck || cloud.savedDeck || base.savedDeck)
         : (cloud.savedDeck || local.savedDeck || base.savedDeck),
+      savedSkills: preferLocal
+        ? (local.savedSkills || cloud.savedSkills || base.savedSkills)
+        : (cloud.savedSkills || local.savedSkills || base.savedSkills),
       updatedAt: Date.now(),
     };
   }
@@ -326,29 +334,37 @@ class QingzhouPlatform {
   }
 
   // 2. Daily Challenge Board ('daily', resets 00:00 Beijing Time)
-  async submitDailyScore(dateStr, score, { won, clearSec, mowersLeft, wavesCleared, totalWaves }) {
+  async submitDailyScore(dateStr, score, { won, clearSec, clearSeconds, mowersLeft = 0, wavesCleared = 0, totalWaves = 8 } = {}) {
+    const rawSec = Number.isFinite(clearSec) ? clearSec : (Number.isFinite(clearSeconds) ? clearSeconds : 0);
+    const safeSec = Math.max(0, Math.round(rawSec));
+    const roundedScore = Math.round(score || 0);
     const prev = this.profile.dailyRecords[dateStr];
-    const bestScore = Math.max(prev?.score || 0, score);
-    if (!prev || score >= prev.score) {
-      this.profile.dailyRecords[dateStr] = { score, won, clearSec: Math.round(clearSec), mowersLeft };
+    const isNewBest = !prev || roundedScore > (prev.score || 0) || (roundedScore === (prev.score || 0) && Boolean(won) && !prev.won);
+    const bestScore = isNewBest ? roundedScore : (prev.score || 0);
+    if (isNewBest) {
+      this.profile.dailyRecords[dateStr] = { score: roundedScore, won: Boolean(won), clearSec: safeSec, mowersLeft };
     }
     this.saveProfile(true);
 
     const secScore = won
-      ? Math.max(1, 100000 - Math.round(clearSec * 10))
+      ? Math.max(1, 100000 - Math.round(rawSec * 10))
       : Math.max(1, wavesCleared * 100 + mowersLeft * 10);
     const summary = won
-      ? `通关 · ${mowersLeft}/5防线 · ${Math.round(clearSec)}s`
+      ? `通关 · ${mowersLeft}/5防线 · ${safeSec}s`
       : `推进 ${wavesCleared}/${totalWaves}波`;
+
+    if (!isNewBest) {
+      return { submitted: false, reason: 'not_new_best', score: bestScore, summary };
+    }
 
     try {
       if (window.qzLeaderboard && typeof window.qzLeaderboard.submit === 'function') {
         await window.qzLeaderboard.submit({
           boardKey: 'daily',
-          score: Math.round(score),
+          score: roundedScore,
           secondaryScore: secScore,
           summary,
-          meta: { date: dateStr, won, clearSec: Math.round(clearSec), mowersLeft },
+          meta: { date: dateStr, won: Boolean(won), clearSec: safeSec, mowersLeft },
           boardTitle: '每日挑战榜',
           scoreMode: 'high_score',
           scoreUnit: '分',
@@ -408,7 +424,11 @@ class QingzhouPlatform {
     if (boardKey === 'default' && p.maxStageCleared > 0) {
       localEntry = { rank: 1, playerName: '我（本地预览）', score: p.maxStageCleared, summary: `第 ${p.maxStageCleared} 关`, isMe: true };
     } else if (boardKey === 'daily' && myDaily) {
-      localEntry = { rank: 1, playerName: '我（本地预览）', score: myDaily.score, summary: myDaily.won ? `通关 · ${myDaily.clearSec}s` : '挑战中', isMe: true };
+      const secVal = myDaily.clearSec != null && Number.isFinite(Number(myDaily.clearSec)) ? Math.round(Number(myDaily.clearSec)) : null;
+      const dailySummary = myDaily.won
+        ? (secVal !== null ? `通关 · ${secVal}s` : '通关')
+        : '挑战中';
+      localEntry = { rank: 1, playerName: '我（本地预览）', score: myDaily.score, summary: dailySummary, isMe: true };
     } else if (boardKey === 'endless' && p.bestEndlessWave > 0) {
       localEntry = { rank: 1, playerName: '我（本地预览）', score: p.bestEndlessWave, summary: `坚守 ${p.bestEndlessWave} 波`, isMe: true };
     }

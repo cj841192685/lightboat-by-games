@@ -12,8 +12,9 @@ const showcase = new HomeShowcase(homeCanvas);
 const engine = new BattleEngine(canvas, {
   onHudUpdate: (snap) => ui?.updateBattleHud(snap),
   onUnitInspect: (info) => ui?.updateUnitPopover(info),
+  onHybridChoice: (info) => ui?.updateHybridChoicePopover(info),
   onToast: (msg, tone) => ui?.showToast(msg, tone),
-  onEndlessPerkPrompt: (waveNum, choices) => ui?.showEndlessPerkModal(waveNum, choices),
+  onEndlessPerkPrompt: (waveNum, choices, kind) => ui?.showEndlessPerkModal(waveNum, choices, kind),
   onBattleEnd: (res) => ui?.handleBattleEnd(res),
 });
 

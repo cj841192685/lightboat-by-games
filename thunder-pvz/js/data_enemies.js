@@ -108,7 +108,8 @@ export const ENEMIES = {
     id: 'mb01', name: '重装红色机', tier: 'miniboss', isElite: true, sprite: './assets/enemies/mb01.png',
     hp: 1650, armor: 300, shield: 0, speed: 15, dps: 72, size: 88, energyDrop: 1.0, score: 500,
     ability: 'ranged', attackRange: 4.5, fireInterval: 2.8, bulletDmg: 42,
-    desc: '【精英中首领】重装双炮火力强劲，边推进边压制前排战机。',
+    chargeSkill: 'elite_cannon', chargeCd: 7.2,
+    desc: '【精英中首领】重装双炮火力强劲，会蓄力红金航道重炮（按 Space 雷霆暴走可完美打断！）',
   },
   mb02: {
     id: 'mb02', name: '凶鸟', tier: 'miniboss', isElite: true, sprite: './assets/enemies/mb02.png',
@@ -157,14 +158,14 @@ export const ENEMIES = {
   boss01: {
     id: 'boss01', name: '赤色之狼', title: '第1章首领', tier: 'boss', isBoss: true, sprite: './assets/bosses/boss01.png',
     hp: 4200, armor: 0, shield: 0, speed: 18, dps: 130, size: 126, score: 1800,
-    bossSkills: ['lane_volley', 'summon_pack'], skillCd: 6.5, summonType: 'c01',
-    desc: '【章节首领】外环狼群指挥舰！周期切换航道齐射赤红等离子炮并召唤侦察狼群。',
+    bossSkills: ['orbital_beam', 'lane_volley', 'summon_pack'], skillCd: 6.2, summonType: 'c01',
+    desc: '【章节首领】外环狼群指挥舰！蓄力 1.8s 红金狼牙死光（Space 雷霆暴走可完美打断）并召唤侦察狼群。',
   },
   boss01b: {
     id: 'boss01b', name: '白银之狐', title: '第2章首领', tier: 'boss', isBoss: true, sprite: './assets/bosses/boss01b.png',
     hp: 3800, armor: 0, shield: 300, speed: 24, dps: 150, size: 128, score: 2000,
-    bossSkills: ['lane_volley', 'frost_barrage'], skillCd: 6.0, summonType: 'c04',
-    desc: '【章节首领】高机动冰原战舰！高频换道轰击寒霜导弹并空投跃迁幽影机。',
+    bossSkills: ['orbital_beam', 'frost_barrage', 'lane_volley'], skillCd: 5.9, summonType: 'c04',
+    desc: '【章节首领】高机动冰原战舰！高频换道蓄力 1.8s 极寒穿透光束（Space 暴走可打断）并空投跃迁机。',
   },
   boss02: {
     id: 'boss02', name: '银河灰烬', title: '第3章首领', tier: 'boss', isBoss: true, sprite: './assets/bosses/boss02.png',

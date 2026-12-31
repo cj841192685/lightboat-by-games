@@ -3,14 +3,22 @@
 class ArcadeAudio {
   constructor() {
     this.ctx = null;
+    this.masterNode = null;
+    this.noiseBuffer = null;
     this.muted = false;
     this.crystalCombo = 0;
     this.lastCrystalTs = 0;
+    this.lastCrystalSoundTs = 0;
     this.lastShotTs = 0;
+    this.lastHitTs = 0;
     this.lastCritTs = 0;
+    this.lastExplosionTs = 0;
+    this.lastBigExplosionTs = 0;
     this.bgmTimer = null;
     this.bgmStep = 0;
-    this.bgmIntensity = 0; // 0 = normal battle, 1 = boss/overdrive tension
+    this.bgmIntensity = 0; // 0 = normal battle, 1 = huge wave / intense, 2 = boss / overdrive fury
+    this.bgmWanted = false;
+    this.bgmPaused = false;
     try {
       this.muted = localStorage.getItem('thunder_pvz_muted') === '1';
     } catch (_) {}
@@ -22,6 +30,25 @@ class ArcadeAudio {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
+      // Master DynamicsCompressorNode prevents distortion during dense Overdrive & Musou salvos
+      if (typeof this.ctx.createDynamicsCompressor === 'function') {
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-14, this.ctx.currentTime);
+        comp.knee.setValueAtTime(12, this.ctx.currentTime);
+        comp.ratio.setValueAtTime(8, this.ctx.currentTime);
+        comp.attack.setValueAtTime(0.003, this.ctx.currentTime);
+        comp.release.setValueAtTime(0.15, this.ctx.currentTime);
+        comp.connect(this.ctx.destination);
+        this.masterNode = comp;
+      } else {
+        this.masterNode = this.ctx.destination;
+      }
+      // Pre-generate reusable 1.5s white noise buffer once (zero GC per explosion!)
+      const nLen = Math.max(1, Math.floor(this.ctx.sampleRate * 1.5));
+      const nBuf = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
+      const ch = nBuf.getChannelData(0);
+      for (let i = 0; i < nLen; i++) ch[i] = Math.random() * 2 - 1;
+      this.noiseBuffer = nBuf;
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -31,7 +58,14 @@ class ArcadeAudio {
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.muted) this.stopBgm();
+    if (this.muted) {
+      this.stopBgm(true);
+    } else {
+      this.ensure();
+      if (this.bgmWanted && !this.bgmPaused) {
+        this.startBgm(Boolean(this.bgmIntensity));
+      }
+    }
     try {
       localStorage.setItem('thunder_pvz_muted', this.muted ? '1' : '0');
     } catch (_) {}
@@ -62,72 +96,150 @@ class ArcadeAudio {
     } else {
       osc.connect(g);
     }
-    g.connect(ctx.destination);
+    g.connect(this.masterNode || ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.025);
   }
 
-  noise({ duration = 0.18, gain = 0.09, filterFreq = 900, delay = 0 }) {
+  noise({ duration = 0.18, gain = 0.09, filterFreq = 900, filterType = 'lowpass', delay = 0 }) {
     const ctx = this.ensure();
-    if (!ctx) return;
+    if (!ctx || !this.noiseBuffer) return;
     const now = ctx.currentTime + delay;
-    const len = Math.max(1, Math.floor(ctx.sampleRate * duration));
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
     const src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this.noiseBuffer;
+    const maxOffset = Math.max(0, this.noiseBuffer.duration - duration - 0.05);
+    const offset = Math.random() * maxOffset;
     const flt = ctx.createBiquadFilter();
-    flt.type = 'lowpass';
+    flt.type = filterType;
     flt.frequency.setValueAtTime(filterFreq, now);
-    flt.frequency.exponentialRampToValueAtTime(120, now + duration);
+    if (filterType === 'lowpass') {
+      flt.frequency.exponentialRampToValueAtTime(120, now + duration);
+    }
     const g = ctx.createGain();
     g.gain.setValueAtTime(gain, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     src.connect(flt);
     flt.connect(g);
-    g.connect(ctx.destination);
-    src.start(now);
+    g.connect(this.masterNode || ctx.destination);
+    src.start(now, offset, duration + 0.02);
   }
 
-  // Subtle low-profile sci-fi arpeggio bass pulse during battle (zero audio fatigue!)
-  startBgm(intense = false) {
-    this.bgmIntensity = intense ? 1 : 0;
+  // Electronic-Rock Arcade BGM: punchy kick/snare/hi-hat groove + driving synth bass + catchy syncopated lead!
+  // Seamlessly escalates across 3 intensity tiers: 0=Normal, 1=HugeWave/MidBoss, 2=Overdrive/Boss!
+  startBgm(intense = 0) {
+    this.bgmWanted = true;
+    this.bgmPaused = false;
+    this.bgmIntensity = typeof intense === 'number' ? intense : (intense ? 2 : 0);
     if (this.bgmTimer || this.muted) return;
-    const bassNormal = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
-    const bassBoss   = [98, 98, 116.54, 130.81, 146.83, 130.81, 116.54, 110];
-    const arpNotes   = [440, 523.25, 659.25, 587.33, 440, 659.25, 783.99, 659.25];
+    this.ensure();
+    // 16-step A-minor heroic electronic rock groove (138ms per 16th note ≈ 108.7 BPM)
+    const bassNormal = [110, 0, 110, 110, 130.81, 0, 146.83, 0, 110, 0, 110, 130.81, 164.81, 0, 146.83, 130.81];
+    const bassBoss   = [98, 98, 196, 98, 116.54, 116.54, 130.81, 146.83, 110, 110, 220, 110, 164.81, 146.83, 130.81, 116.54];
+    const leadNormal = [440, 0, 523.25, 0, 659.25, 587.33, 523.25, 0, 440, 0, 659.25, 783.99, 659.25, 0, 587.33, 523.25];
+    const leadBoss   = [587.33, 0, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 783.99, 0, 880, 1046.5, 987.77, 880, 783.99, 659.25];
+
     this.bgmTimer = setInterval(() => {
-      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-      const idx = this.bgmStep++ % 8;
-      const notes = this.bgmIntensity ? bassBoss : bassNormal;
-      const f = notes[idx];
-      this.tone({
-        type: 'sawtooth',
-        freq: f,
-        endFreq: f * 0.96,
-        duration: 0.16,
-        gain: this.bgmIntensity ? 0.022 : 0.015,
-        filterFreq: this.bgmIntensity ? 460 : 320,
-      });
-      if (idx % 2 === 0) {
-        const af = arpNotes[(this.bgmStep + idx) % arpNotes.length];
+      if (this.muted || this.bgmPaused || !this.ctx || this.ctx.state !== 'running') return;
+      const step = this.bgmStep++ % 16;
+      const lvl = this.bgmIntensity;
+
+      // 1. Kick drum (four-on-the-floor + syncopated double-kick in Boss/Overdrive!)
+      const isKick = (step % 4 === 0) || (lvl >= 1 && step === 10) || (lvl >= 2 && step === 14);
+      if (isKick) {
         this.tone({
-          type: 'triangle',
-          freq: af,
+          type: 'sine',
+          freq: lvl >= 2 ? 155 : 138,
+          endFreq: 42,
           duration: 0.11,
-          gain: this.bgmIntensity ? 0.013 : 0.009,
-          filterFreq: 1200,
+          gain: lvl >= 2 ? 0.052 : lvl === 1 ? 0.042 : 0.032,
         });
       }
-    }, 235);
+
+      // 2. Crisp electronic Snare on backbeats 4 & 12
+      if (step === 4 || step === 12) {
+        this.noise({
+          duration: 0.085,
+          gain: lvl >= 2 ? 0.028 : lvl === 1 ? 0.022 : 0.015,
+          filterFreq: 2200,
+          filterType: 'bandpass',
+        });
+        this.tone({
+          type: 'triangle',
+          freq: 220,
+          endFreq: 115,
+          duration: 0.06,
+          gain: lvl >= 1 ? 0.020 : 0.013,
+        });
+      }
+
+      // 3. Closed Hi-hat pulse (8th notes normally, driving 16ths in intense/boss!)
+      if (step % 2 === 1 || (lvl >= 2 && step % 2 === 0)) {
+        this.noise({
+          duration: 0.032,
+          gain: lvl >= 2 ? 0.011 : 0.007,
+          filterFreq: 7200,
+          filterType: 'highpass',
+        });
+      }
+
+      // 4. Driving electric synth bass
+      const bNote = (lvl >= 2 ? bassBoss : bassNormal)[step];
+      if (bNote > 0) {
+        this.tone({
+          type: 'sawtooth',
+          freq: bNote,
+          endFreq: bNote * 0.98,
+          duration: 0.125,
+          gain: lvl >= 2 ? 0.028 : lvl === 1 ? 0.022 : 0.017,
+          filterFreq: lvl >= 2 ? 620 : lvl === 1 ? 480 : 360,
+        });
+      }
+
+      // 5. Catchy syncopated heroic lead riff
+      const lNote = (lvl >= 2 ? leadBoss : leadNormal)[step];
+      if (lNote > 0 && (lvl >= 1 || step % 2 === 0 || step === 5 || step === 11)) {
+        this.tone({
+          type: lvl >= 2 ? 'sawtooth' : 'triangle',
+          freq: lNote,
+          endFreq: lNote * 1.005,
+          duration: lvl >= 2 ? 0.115 : 0.10,
+          gain: lvl >= 2 ? 0.018 : lvl === 1 ? 0.014 : 0.011,
+          filterFreq: lvl >= 2 ? 2200 : 1450,
+        });
+        // Power-chord fifth stab on bar downbeats during intense / boss / overdrive!
+        if (lvl >= 1 && (step === 0 || step === 8)) {
+          this.tone({
+            type: 'sawtooth',
+            freq: lNote * 0.75,
+            duration: 0.16,
+            gain: lvl >= 2 ? 0.015 : 0.010,
+            filterFreq: 1300,
+          });
+        }
+      }
+    }, 138);
+  }
+
+  pauseBgm() {
+    this.bgmPaused = true;
+  }
+
+  resumeBgm() {
+    this.bgmPaused = false;
+    if (this.bgmWanted && !this.muted && !this.bgmTimer) {
+      this.startBgm(this.bgmIntensity);
+    }
   }
 
   setBgmIntensity(intense) {
-    this.bgmIntensity = intense ? 1 : 0;
+    this.bgmIntensity = typeof intense === 'number' ? intense : (intense ? 2 : 0);
   }
 
-  stopBgm() {
+  stopBgm(keepWanted = false) {
+    if (!keepWanted) {
+      this.bgmWanted = false;
+      this.bgmPaused = false;
+    }
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
@@ -151,6 +263,53 @@ class ArcadeAudio {
     } else {
       this.tone({ type: 'triangle', freq: 640 * pitchBoost, endFreq: 310 * pitchBoost, duration: 0.055, gain: 0.036 });
     }
+  }
+
+  // Crisp metallic bullet-impact SFX chain (45ms throttle prevents audio buzz!)
+  playHit(isArmor = false, isCrit = false) {
+    const now = performance.now();
+    if (now - this.lastHitTs < 45) return;
+    this.lastHitTs = now;
+    if (isCrit) {
+      this.tone({ type: 'triangle', freq: 1180, endFreq: 1760, duration: 0.075, gain: 0.056 });
+      this.tone({ type: 'square', freq: 420, endFreq: 180, duration: 0.055, gain: 0.032, filterFreq: 1900 });
+      this.noise({ duration: 0.045, gain: 0.036, filterFreq: 3200, filterType: 'bandpass' });
+    } else if (isArmor) {
+      // Heavy metallic clank on armored hull
+      this.tone({ type: 'square', freq: 920, endFreq: 480, duration: 0.055, gain: 0.032, filterFreq: 2100 });
+      this.tone({ type: 'triangle', freq: 1420, endFreq: 980, duration: 0.04, gain: 0.024 });
+    } else {
+      // Tight kinetic alloy hit pop
+      this.tone({ type: 'triangle', freq: 460 + Math.random() * 120, endFreq: 170, duration: 0.042, gain: 0.034 });
+      this.noise({ duration: 0.032, gain: 0.024, filterFreq: 2400, filterType: 'bandpass' });
+    }
+  }
+
+  // Distinct heavy armor-plate shatter SFX!
+  playArmorBreak() {
+    this.noise({ duration: 0.19, gain: 0.088, filterFreq: 2400, filterType: 'bandpass' });
+    this.tone({ type: 'sawtooth', freq: 620, endFreq: 160, duration: 0.16, gain: 0.068, filterFreq: 1800 });
+    this.tone({ type: 'triangle', freq: 1174.66, endFreq: 1567.98, duration: 0.12, gain: 0.055, delay: 0.035 });
+  }
+
+  // Air-drop / UP weapon capsule arrival ping!
+  playDropAlert(isUp = false) {
+    if (isUp) {
+      [783.99, 1046.5, 1318.51].forEach((f, i) => {
+        this.tone({ type: 'triangle', freq: f, endFreq: f * 1.06, duration: 0.12, gain: 0.065, delay: i * 0.045 });
+      });
+    } else {
+      this.tone({ type: 'sine', freq: 659.25, endFreq: 987.77, duration: 0.14, gain: 0.06 });
+      this.tone({ type: 'triangle', freq: 1318.51, duration: 0.12, gain: 0.05, delay: 0.06 });
+    }
+  }
+
+  // High-reward ascending chime for mid-air manual crystal snatch (+25% bonus!)
+  playGrabCrystal() {
+    const scale = [659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98];
+    const f = scale[(this.crystalCombo++) % scale.length];
+    this.tone({ type: 'sine', freq: f, endFreq: f * 1.25, duration: 0.11, gain: 0.082 });
+    this.tone({ type: 'triangle', freq: f * 1.5, endFreq: f * 1.8, duration: 0.12, gain: 0.055, delay: 0.035 });
   }
 
   playCrit() {
@@ -194,6 +353,8 @@ class ArcadeAudio {
 
   playCrystal() {
     const now = performance.now();
+    if (now - this.lastCrystalSoundTs < 48) return;
+    this.lastCrystalSoundTs = now;
     if (now - this.lastCrystalTs < 1400) {
       this.crystalCombo = Math.min(7, this.crystalCombo + 1);
     } else {
@@ -231,11 +392,16 @@ class ArcadeAudio {
   }
 
   playExplosion(big = false) {
+    const now = performance.now();
     if (big) {
+      if (now - this.lastBigExplosionTs < 90) return;
+      this.lastBigExplosionTs = now;
       this.noise({ duration: 0.45, gain: 0.14, filterFreq: 680 });
       this.tone({ type: 'sawtooth', freq: 145, endFreq: 30, duration: 0.44, gain: 0.12, filterFreq: 550 });
       this.tone({ type: 'triangle', freq: 320, endFreq: 95, duration: 0.22, gain: 0.06, delay: 0.05 });
     } else {
+      if (now - this.lastExplosionTs < 55) return;
+      this.lastExplosionTs = now;
       this.noise({ duration: 0.15, gain: 0.068, filterFreq: 1150 });
       this.tone({ type: 'sine', freq: 190, endFreq: 58, duration: 0.11, gain: 0.052 });
     }
@@ -287,6 +453,62 @@ class ArcadeAudio {
 
   playClick() {
     this.tone({ type: 'sine', freq: 660, endFreq: 880, duration: 0.045, gain: 0.045 });
+  }
+
+  // Grand orchestral Mars Titan Fusion shockwave chord fanfare!
+  playFusion(isHybrid = false) {
+    if (isHybrid) {
+      [440, 554.37, 659.25, 987.77].forEach((f, i) => {
+        this.tone({ type: 'triangle', freq: f, endFreq: f * 1.05, duration: 0.16, gain: 0.075, delay: i * 0.04 });
+      });
+      return;
+    }
+    // Deep awakening shockwave boom + triumphant brass-synth power chord + shimmering arpeggio!
+    this.noise({ duration: 0.52, gain: 0.14, filterFreq: 1350 });
+    this.tone({ type: 'sine', freq: 130, endFreq: 38, duration: 0.52, gain: 0.14 });
+    this.tone({ type: 'sawtooth', freq: 196, endFreq: 261.63, duration: 0.55, gain: 0.095, filterFreq: 1100 });
+    [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+      this.tone({ type: i < 3 ? 'sawtooth' : 'triangle', freq: f, endFreq: f * 1.03, duration: 0.38, gain: 0.078, delay: 0.03 + i * 0.042, filterFreq: 2400 });
+    });
+  }
+
+  // Crisp quantum phase-shift swoosh for Tactical Warp!
+  playWarp() {
+    this.tone({ type: 'sine', freq: 320, endFreq: 1380, duration: 0.16, gain: 0.085 });
+    this.tone({ type: 'triangle', freq: 920, endFreq: 420, duration: 0.14, gain: 0.06, delay: 0.06 });
+    this.noise({ duration: 0.12, gain: 0.055, filterFreq: 2400 });
+  }
+
+  // Iconic Thunder Fighter "UP!" weapon power-up chime
+  playUpCapsule() {
+    [587.33, 739.99, 880, 1174.66, 1479.98].forEach((f, i) => {
+      this.tone({ type: 'triangle', freq: f, duration: 0.14, gain: 0.078, delay: i * 0.038 });
+    });
+  }
+
+  // Commander Active Tactical Skill SFX
+  playActiveSkill(skillId) {
+    if (skillId === 'blackhole') {
+      this.tone({ type: 'sawtooth', freq: 180, endFreq: 48, duration: 0.55, gain: 0.11, filterFreq: 520 });
+      this.tone({ type: 'sine', freq: 520, endFreq: 160, duration: 0.48, gain: 0.075, delay: 0.05 });
+    } else if (skillId === 'timestop') {
+      this.tone({ type: 'sine', freq: 1480, endFreq: 240, duration: 0.42, gain: 0.09 });
+      this.tone({ type: 'triangle', freq: 740, endFreq: 180, duration: 0.38, gain: 0.07, delay: 0.06 });
+    } else if (skillId === 'railgun') {
+      this.noise({ duration: 0.45, gain: 0.14, filterFreq: 1800 });
+      this.tone({ type: 'sawtooth', freq: 960, endFreq: 120, duration: 0.42, gain: 0.12, filterFreq: 2400 });
+    } else {
+      [440, 554.37, 659.25, 880].forEach((f, i) => {
+        this.tone({ type: 'sine', freq: f, duration: 0.25, gain: 0.075, delay: i * 0.045 });
+      });
+    }
+  }
+
+  // Heavy metallic armor shatter for Boss Sub-Turret break / Meteor Counter-Stun!
+  playBossBreak() {
+    this.noise({ duration: 0.38, gain: 0.13, filterFreq: 1500 });
+    this.tone({ type: 'sawtooth', freq: 380, endFreq: 75, duration: 0.34, gain: 0.11 });
+    this.tone({ type: 'triangle', freq: 1046.5, endFreq: 1567.98, duration: 0.22, gain: 0.085, delay: 0.07 });
   }
 }
 

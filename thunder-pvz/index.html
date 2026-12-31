@@ -62,13 +62,13 @@
           <span class="line-seg"></span>
         </div>
         <div class="hero-tag-pill">
-          <span>原版雷霆弹幕塔防</span>
+          <span>双机战神合体</span>
           <i class="tag-dot"></i>
-          <span>100 关战役</span>
+          <span>战术跃迁换路</span>
           <i class="tag-dot"></i>
-          <span>每日全服挑战</span>
+          <span>10章地形 & 波次肉鸽</span>
           <i class="tag-dot"></i>
-          <span>无限无尽防线</span>
+          <span>UP胶囊 & 双主动技</span>
         </div>
       </div>
 
@@ -87,7 +87,8 @@
             <span class="dock-arrow">→</span>
           </button>
 
-          <button id="btn-daily-play" class="dock-mode-card card-crimson">
+          <button id="btn-daily-play" class="dock-mode-card card-crimson has-diff-tag">
+            <span class="dock-diff-tag diff-hard">进阶 · 推荐通10关</span>
             <div class="dock-icon-box">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4 4 6 4 10a4 4 0 1 1-8 0c0-2 1-4 2-6 0 2 1 3 2 3 0-3 0-5 0-7z"/></svg>
             </div>
@@ -98,7 +99,8 @@
             <span class="dock-arrow">→</span>
           </button>
 
-          <button id="btn-endless-primary" class="dock-mode-card card-purple">
+          <button id="btn-endless-primary" class="dock-mode-card card-purple has-diff-tag">
+            <span class="dock-diff-tag diff-epic">极限 · 推荐通5关</span>
             <div class="dock-icon-box">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>
             </div>
@@ -126,7 +128,12 @@
           <button id="btn-home-tech" class="dock-util-btn util-gold-soft">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
             <span>星海科技</span>
-            <span id="home-tech-badge" class="util-inline-badge gold-badge">0/6</span>
+            <span id="home-tech-badge" class="util-inline-badge gold-badge">0/10</span>
+          </button>
+          <button id="btn-home-codex-fusion" class="dock-util-btn util-gold">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.8 5.5 21l2-7.8L2 9h7z"/></svg>
+            <span>战神合体</span>
+            <span class="util-inline-badge gold-badge">9配方</span>
           </button>
           <button id="btn-home-codex-units" class="dock-util-btn util-purple">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z"/></svg>
@@ -143,7 +150,7 @@
           <button id="btn-home-achievements" class="dock-util-btn util-amber">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="5"/><path d="M8.5 13L7 22l5-3 5 3-1.5-9"/></svg>
             <span>成就殿堂</span>
-            <span id="home-ach-badge" class="util-inline-badge gold-badge">0/16</span>
+            <span id="home-ach-badge" class="util-inline-badge gold-badge">0/20</span>
           </button>
           <button id="btn-home-leaderboards" class="dock-util-btn util-indigo">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4a2 2 0 0 1 0-4h2"/><path d="M18 9h2a2 2 0 0 0 0-4h-2"/><path d="M6 4h12v6a6 6 0 0 1-12 0V4Z"/><path d="M12 16v5"/><path d="M8 21h8"/></svg>
@@ -182,10 +189,14 @@
           </div>
           <div class="threat-bottom-row">
             <span class="mower-status">防线 <strong id="hud-mowers">5/5</strong></span>
+            <span class="rem-enemy-status">余敌 <strong id="hud-rem-enemies">0</strong></span>
             <button id="btn-early-wave" class="btn-early hidden" title="提前召唤下一波获得+25星能">⚡ 提前迎敌 +25</button>
           </div>
         </div>
       </header>
+
+      <!-- Floating Compact Micro-Tactical Tooltip on Seed Card Hover -->
+      <div id="seed-tooltip" class="seed-tooltip hidden"></div>
 
       <!-- Main Responsive Canvas Stage -->
       <div class="battle-stage-wrap">
@@ -204,19 +215,35 @@
 
         <canvas id="battle-canvas" width="1040" height="540"></canvas>
 
-        <!-- In-Situ Unit Overclock / Recycle Popover (Norman Direct Manipulation) -->
+        <!-- In-Situ Unit Overclock / Warp / Recycle Popover (Norman Direct Manipulation) -->
         <div id="unit-popover" class="unit-popover hidden">
           <div class="pop-head">
             <strong id="pop-name">雷霆突击</strong>
             <span id="pop-lv" class="pill gold">Lv.1</span>
+            <span id="pop-extra-badge" class="pill hidden"></span>
             <button id="pop-close" class="pop-x" title="关闭">✕</button>
           </div>
           <div id="pop-stats" class="pop-stats">HP 320/320 · 输出 25/s</div>
-          <div class="pop-actions">
-            <button id="pop-btn-oc" class="btn btn-gold btn-sm">⚡ 超频升阶</button>
+          <div id="pop-battle-stats" class="pop-battle-stats hidden">📊 伤害 0 · 击毁 0</div>
+          <div class="pop-actions pop-actions-3">
+            <button id="pop-btn-oc" class="btn btn-gold btn-sm">⚡ 超频</button>
+            <button id="pop-btn-warp" class="btn btn-primary btn-sm" title="跃迁换路或点击兼容机体合体">🌀 跃迁</button>
             <button id="pop-btn-recycle" class="btn btn-danger btn-sm">♻ 回收</button>
           </div>
-          <div id="pop-tip" class="pop-tip">💡 双击机体或 Shift+点击 可一键快升</div>
+          <div id="pop-tip" class="pop-tip">💡 双击快升 · 直接拖拽机体可跃迁换路或双机合体！</div>
+        </div>
+
+        <!-- In-Situ Drag-to-Swap vs Hybrid Mod Safety Choice Popover -->
+        <div id="hybrid-choice-popover" class="unit-popover hybrid-choice-popover hidden">
+          <div class="pop-head">
+            <strong id="hc-title">选择战术操作</strong>
+            <button id="hc-close" class="pop-x" title="取消">✕</button>
+          </div>
+          <div id="hc-desc" class="pop-stats">检测到可杂交改装，请选择仅战术换位或消耗材料改装</div>
+          <div class="pop-actions">
+            <button id="hc-btn-swap" class="btn btn-primary btn-sm">🔀 仅战术换位</button>
+            <button id="hc-btn-hybrid" class="btn btn-gold btn-sm">🧬 杂交改装</button>
+          </div>
         </div>
 
         <!-- Pause Overlay -->
@@ -233,13 +260,26 @@
         </div>
       </div>
 
-      <!-- Bottom Ergonomic Action Rail (Fitts's Law Edge Cluster + Live Synergy Bar) -->
+      <!-- Bottom Ergonomic Action Rail (Overdrive + Commander Dual Skills + Warp + Synergies + Tools) -->
       <footer class="battle-hud-bottom">
         <div class="battle-bottom-left">
           <button id="btn-overdrive" class="btn-overdrive" title="满100%按 Space 释放全军雷霆暴走（首领蓄力时释放可完美打断！）">
             <div id="od-fill" class="od-fill" style="width:0%"></div>
             <span id="od-label" class="od-label">⚡ 雷霆暴走 0% [Space]</span>
           </button>
+          <div class="commander-tactical-dock">
+            <button id="btn-skill-0" class="btn-cmd-skill" title="指挥官主动技 1 [Q]">
+              <span class="cmd-key">Q</span>
+              <span id="skill-0-label">🌀 黑洞</span>
+              <span id="skill-0-cd" class="cmd-cd hidden"></span>
+            </button>
+            <button id="btn-skill-1" class="btn-cmd-skill" title="指挥官主动技 2 [W]">
+              <span class="cmd-key">W</span>
+              <span id="skill-1-label">☢️ 电磁炮</span>
+              <span id="skill-1-cd" class="cmd-cd hidden"></span>
+            </button>
+            <span id="hud-warp-pill" class="warp-pill" title="直接拖拽场上战机即可跃迁换路（6s回充，拖拽兼容战机可免费合体！）">🌀 跃迁 2/2</span>
+          </div>
           <div id="hud-synergies" class="hud-synergies"></div>
         </div>
 
@@ -294,10 +334,16 @@
             <div class="prep-deck-box">
               <div class="box-label">出战卡坞 (<span id="prep-deck-count">0</span>/8) <span id="prep-deck-lock-note" class="gold"></span></div>
               <div id="prep-selected-slots" class="selected-slots"></div>
+              <div id="prep-combo-strip" class="prep-combo-strip"></div>
+              <div class="prep-skills-row">
+                <span class="prep-skills-lbl">⚡ 主动技(4选2 · Q/W):</span>
+                <div id="prep-skill-pills" class="prep-skill-pills"></div>
+              </div>
             </div>
             <div class="prep-threat-box">
-              <div class="box-label">本关敌情</div>
+              <div class="box-label">本关敌情 & 星域地形</div>
               <div id="prep-enemy-chips" class="enemy-chips"></div>
+              <div id="prep-terrain-chips" class="terrain-chips"></div>
             </div>
           </div>
 

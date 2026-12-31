@@ -51,6 +51,11 @@ export class HomeShowcase {
     this.canvas.addEventListener('pointerdown', () => {
       if (this.running) this.triggerShowcaseOverdrive();
     });
+
+    this._onResize = () => {
+      if (this.running) this.resize();
+    };
+    this._ro = null;
   }
 
   configure({ bossId = 'boss11', titanId = 'm02' } = {}) {
@@ -72,6 +77,14 @@ export class HomeShowcase {
     if (this.running) return;
     this.running = true;
     this.resize();
+    window.addEventListener('resize', this._onResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      const target = this.canvas.parentElement || this.canvas;
+      this._ro = new ResizeObserver(() => {
+        if (this.running) this.resize();
+      });
+      this._ro.observe(target);
+    }
     this.lastTs = performance.now();
     // Pre-seed live mid-flight spectacle so frame 1 is immediately cinematic!
     this.fireLaneSalvo(0);
@@ -83,6 +96,11 @@ export class HomeShowcase {
 
   stop() {
     this.running = false;
+    window.removeEventListener('resize', this._onResize);
+    if (this._ro) {
+      this._ro.disconnect();
+      this._ro = null;
+    }
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -91,8 +109,9 @@ export class HomeShowcase {
 
   resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(640, this.canvas.clientWidth || window.innerWidth);
-    const h = Math.max(400, this.canvas.clientHeight || window.innerHeight);
+    const parent = this.canvas.parentElement;
+    const w = Math.max(280, Math.min(window.innerWidth || 1280, parent?.clientWidth || this.canvas.clientWidth || window.innerWidth || 1280));
+    const h = Math.max(320, Math.min(window.innerHeight || 720, parent?.clientHeight || this.canvas.clientHeight || window.innerHeight || 720));
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
@@ -104,12 +123,15 @@ export class HomeShowcase {
 
   getLayout() {
     const w = this.w, h = this.h;
-    const sc = Math.max(0.76, Math.min(1.42, Math.min(w / 1260, h / 720)));
-    const dockH = 152;
-    const skyReserve = Math.min(245, h * 0.29);
+    const isNarrow = w < 640;
+    const sc = isNarrow
+      ? Math.max(0.42, Math.min(0.80, w / 680))
+      : Math.max(0.76, Math.min(1.42, Math.min(w / 1260, h / 720)));
+    const dockH = isNarrow ? Math.min(250, h * 0.34) : 152;
+    const skyReserve = isNarrow ? Math.min(245, h * 0.30) : Math.min(245, h * 0.29);
     const bandTop = Math.max(skyReserve, h * 0.30);
-    const bandBottom = h - dockH - 12;
-    const bandH = Math.max(220, bandBottom - bandTop);
+    const bandBottom = Math.max(bandTop + 140, h - dockH - 12);
+    const bandH = Math.max(140, bandBottom - bandTop);
     const cy = bandTop + bandH * 0.50;
     const laneH = bandH / 5;
     const laneY = (r) => bandTop + (r + 0.5) * laneH;
@@ -241,7 +263,6 @@ export class HomeShowcase {
     if (!this.running) return;
     const dt = Math.min(0.05, Math.max(0, (ts - this.lastTs) / 1000));
     this.lastTs = ts;
-    this.resize();
     this.update(dt);
     this.render();
     this.rafId = requestAnimationFrame((n) => this.loop(n));
